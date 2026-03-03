@@ -1,0 +1,106 @@
+Purpose
+
+Expose a Modbus/TCP server that:
+
+Publishes process sensors into Input Registers (IR).
+
+Applies PLC writes from Coils (CO) and Holding Registers (HR) into the process’s actuators via a callback.
+
+Configuration
+
+Reads MODBUS_CONFIG_JSON from env to decide:
+
+active (enable/disable server)
+
+host, port
+
+unit_id (slave id)
+
+Defaults to inactive if env var is missing/empty.
+
+Schema-driven mapping
+
+The process class provides MODBUS_SCHEMA with three sections:
+
+input: sensor name → {type, unit, address} mapped to IR
+
+coils: actuator bool → {address} mapped to CO
+
+holding_registers: actuator numeric/float → {type, address} mapped to HR
+
+Types:
+
+float occupies 2 registers (IEEE-754 float32 split into two uint16).
+
+bool/int occupy 1 register.
+
+Core dataflow
+A) Sensor publishing (process ➜ Modbus)
+
+publish_sensors() is called by your simulation loop each tick:
+
+process.get_sensors() returns a dict of current sensor values.
+
+For each input schema entry:
+
+encode value (float→2 regs, bool→0/1, int→uint16)
+
+write into the IR datablock at the configured address.
+
+Result: PLC reads IR and sees whatever the simulation last published.
+
+B) Actuator updates (PLC ➜ process)
+
+_HookedBlock wraps CO and HR datablocks and overrides setValues():
+
+Stores the written values into the datablock (normal Modbus behavior).
+
+Calls on_write(kind, address, values).
+
+on_write(...):
+
+Matches the write starting address against schema entries.
+
+Builds an actuators dict:
+
+CO: bool(values[0])
+
+HR: int(values[0]) or float(reg0, reg1) for float types
+
+Calls process.set_actuators(actuators).
+
+Result: PLC writes to CO/HR immediately propagate into the simulation.
+
+Server setup
+
+_build_context():
+
+Computes required block sizes from max addresses in the schema.
+
+Creates:
+
+IR block (plain sequential block)
+
+DI block (placeholder, unused)
+
+CO + HR blocks as _HookedBlock so writes trigger callbacks
+
+Wraps them into ModbusSlaveContext (zero_mode=True) and ModbusServerContext keyed by unit_id.
+
+start():
+
+If active, runs StartTcpServer(context, (host, port)) in a daemon thread.
+
+Concurrency model
+
+Optional shared RLock can be passed in so:
+
+publish_sensors() and on_write() (which calls set_actuators) don’t race with the simulation’s own state updates.
+
+Key design intent
+
+Modbus is pull for sensors: process publishes IR; PLC reads whenever it wants.
+
+Modbus is push for actuators: PLC writes CO/HR; server hooks apply it to the process immediately.
+
+If you want, I can also format this as a compact docstring you can paste at the top of the file.
