@@ -1,0 +1,24 @@
+HOSTS_JSON='[
+  {
+    "id": "hmi-1",
+    "type": "hmi",
+    "ip": "172.20.20.10"
+  },
+  {
+    "id": "ews-1",
+    "type": "ews",
+    "ip": "172.20.20.20",
+    "ssh_port": 22,
+    "telnet_port": 23,
+    "smb_port": 445,
+    "credentials": [
+      {
+        "username": "admin",
+        "password": "admin"
+      }
+    ]
+  }
+]'
+
+TARGET_SUBNET=172.20.20.0/24
+DEFAULT_STEALTH_LEVEL=2

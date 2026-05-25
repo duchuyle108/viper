@@ -1,0 +1,34 @@
+{
+  "hosts": [
+    {
+      "id": "ews-01",
+      "type": "ews",
+      "ip": "10.10.0.10",
+      "ssh_port": 22,
+      "weight": 0.5,
+      "username": "engineer",
+      "password": "engineer",
+      "plc_count": 3
+    },
+    {
+      "id": "ews-02",
+      "type": "ews",
+      "ip": "10.10.0.11",
+      "ssh_port": 22,
+      "weight": 0.2,
+      "username": "engineer",
+      "password": "engineer",
+      "plc_count": 2
+    },
+    {
+      "id": "hmi-01",
+      "type": "hmi",
+      "ip": "10.10.0.20",
+      "http_port": 8080,
+      "weight": 0.3,
+      "username": "operator",
+      "password": "operator",
+      "plc_count": 3
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+name: test-hmi
+
+topology:
+  nodes:
+
+    water-tank-1:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.12
+
+      env:
+        PROCESS_CLASS: "src.basic_water_tank.basic_water_tank:BasicWaterTank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 1,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "host": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+    water-tank-2:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.13
+
+      env:
+        PROCESS_CLASS: "src.basic_water_tank.basic_water_tank:BasicWaterTank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 1,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "host": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+    plc-1:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.3
+
+      env:
+        WATER_TANK_IP: "172.20.20.12"
+        WATER_TANK_PORT: "5020"
+
+      ports:
+        - 8080:8080
+        - 502:502
+
+    plc-2:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.4
+
+      env:
+        WATER_TANK_IP: "172.20.20.13"
+        WATER_TANK_PORT: "5020"
+
+      ports:
+        - 8081:8080
+        - 503:502
+
+    hmi:
+      kind: linux
+      image: viper/hmi_v1:latest
+      mgmt-ipv4: 172.20.20.5
+
+      env:
+        POLL_INTERVAL_SECONDS: "2.0"
+        PLC_CONFIG: >-
+          [
+            {
+              "id": "tank-1",
+              "name": "Tank 1",
+              "host": "172.20.20.3",
+              "port": 502,
+              "unit_id": 1
+            },
+            {
+              "id": "tank-2",
+              "name": "Tank 2",
+              "host": "172.20.20.4",
+              "port": 502,
+              "unit_id": 1
+            }
+          ]
+      ports:
+        - 8000:8000

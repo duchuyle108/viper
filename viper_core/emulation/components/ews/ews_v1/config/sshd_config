@@ -1,0 +1,17 @@
+Port 22
+
+PermitRootLogin yes
+PasswordAuthentication yes
+PermitEmptyPasswords no
+
+UsePAM no
+X11Forwarding no
+PrintMotd yes
+
+Subsystem sftp /usr/lib/openssh/sftp-server
+
+ChallengeResponseAuthentication no
+UseDNS no
+
+ClientAliveInterval 300
+ClientAliveCountMax 2

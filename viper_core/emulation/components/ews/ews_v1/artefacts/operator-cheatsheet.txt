@@ -1,0 +1,32 @@
+OpenPLC Engineering Quick Reference
+===================================
+
+List configured PLCs:
+  plcctl list
+
+Open dashboard:
+  plcctl dashboard 0
+
+Check runtime:
+  plcctl runtime 0
+
+Check Modbus status:
+  plcctl modbus
+
+Check one PLC:
+  plcctl modbus 0
+
+Read all configured tags:
+  plcctl modbus 0 all
+
+Read holding registers:
+  plcctl modbus 0 hr
+
+Read input registers:
+  plcctl modbus 0 ir
+
+Read coils:
+  plcctl modbus 0 coil
+
+Read discrete inputs:
+  plcctl modbus 0 discrete

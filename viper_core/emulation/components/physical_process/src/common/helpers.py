@@ -45,17 +45,17 @@ def clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 # ----------------------------
-# Encoding: float32 <-> 2x u16 registers (big-endian)
+# Encoding: float32 <-> 2x u16 registers (little-endian)
 # ----------------------------
 
 def float_to_modbus_registers(x: float) -> Tuple[int, int]:
-    b = struct.pack(">f", float(x))
-    return struct.unpack(">HH", b)
+    b = struct.pack("<f", float(x))
+    return struct.unpack("<HH", b)
 
 
-def modbus_registers_to_float(hi: int, lo: int) -> float:
-    b = struct.pack(">HH", int(hi) & 0xFFFF, int(lo) & 0xFFFF)
-    return struct.unpack(">f", b)[0]
+def modbus_registers_to_float(lo: int, hi: int) -> float:
+    b = struct.pack("<HH", int(lo) & 0xFFFF, int(hi) & 0xFFFF)
+    return struct.unpack("<f", b)[0]
 
 
 def modbus_address_offset(address: int, base_address: int) -> int:

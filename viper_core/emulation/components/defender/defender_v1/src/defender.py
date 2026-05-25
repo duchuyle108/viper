@@ -64,7 +64,7 @@ class Defender:
             t0 = self._t0
 
         self._collector.stop_collection()
-        obs = self._collector.get_observation(stop=False, reset=True)
+        obs = self._collector.get_observation(stop=True, reset=True)
 
         t1 = time.monotonic()
         duration_s = (t1 - t0) if t0 is not None else None

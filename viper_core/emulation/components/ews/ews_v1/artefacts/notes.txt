@@ -1,0 +1,25 @@
+Engineering Notes
+=================
+
+Water tank process maintenance environment.
+
+PLC inventory:
+  /home/engineer/.config/openplc/plcs.json
+
+Useful commands:
+  plcctl list
+  plcctl dashboard 0
+  plcctl runtime 0
+
+Modbus diagnostics:
+  plcctl modbus
+  plcctl modbus 0
+  plcctl modbus 0 all
+  plcctl modbus 0 hr
+  plcctl modbus 0 ir
+  plcctl modbus 0 coil
+
+Notes:
+- Runtime occasionally freezes after ST upload
+- Use runtime page to confirm process state
+- Verify Modbus before restarting runtime

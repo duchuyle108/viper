@@ -1,0 +1,7 @@
+method,kde_bandwidth,num_episodes,num_steps,mean_host_l1_error,mean_process_l1_error,mean_total_l1_error,mean_ess,num_particles,resample_threshold_ratio
+sir_systematic,1,100,10000,0.036081,0.0002,0.021729,183.998871,200,0.5
+multinomial,1,100,10000,0.035596,0.0,0.021358,183.826042,200,0.5
+sir_systematic,2,100,10000,0.060534,0.000222,0.036409,183.374543,200,0.5
+multinomial,2,100,10000,0.060479,0.000217,0.036374,183.239392,200,0.5
+sir_systematic,3,100,10000,0.076181,0.000189,0.045785,183.33492,200,0.5
+multinomial,3,100,10000,0.077459,0.00014,0.046532,183.347034,200,0.5

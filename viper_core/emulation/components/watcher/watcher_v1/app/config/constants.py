@@ -1,0 +1,13 @@
+DEFAULT_LISTEN_IFACE = "eth1"
+DEFAULT_BPF_FILTER = "ip"
+DEFAULT_SLICE_TIMEOUT_S = 0.25
+
+ZONE_ENTERPRISE = "enterprise"
+ZONE_SUPERVISORY = "supervisory"
+ZONE_CONTROL = "control"
+
+ROLE_CLIENT = "client"
+ROLE_ATTACKER = "attacker"
+ROLE_HMI = "hmi"
+ROLE_EWS = "ews"
+ROLE_PLC = "plc"

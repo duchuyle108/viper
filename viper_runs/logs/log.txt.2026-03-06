@@ -1,0 +1,6 @@
+[2026-03-06 16:43:13,617] INFO viper.emu.s1.7: Rendering emulation files
+[2026-03-06 16:43:13,622] INFO viper.emu.s1.7: Rendered emulation files successfully
+[2026-03-06 16:43:13,623] INFO viper.emu.s1.7: Deleting the emulation directory and all its contents
+[2026-03-06 16:43:13,624] INFO viper.emu.s1.7: Emulation directory deleted: /Users/dhle/work/git_repos/viper/viper_runs/emulations/s1/7
+[2026-03-06 16:59:14,221] INFO viper.emu.s1.7: Rendering emulation files
+[2026-03-06 16:59:14,225] INFO viper.emu.s1.7: Rendered emulation files successfully

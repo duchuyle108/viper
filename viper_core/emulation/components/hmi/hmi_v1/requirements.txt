@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+pymodbus==3.12.0
+sqlalchemy
+passlib[bcrypt]
+python-jose[cryptography]
+bcrypt==4.0.1

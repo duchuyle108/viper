@@ -1,0 +1,58 @@
+scenario_id: 1
+description: "ViPER Scenario 1 - Dual Water Tank ICS System"
+
+templates:
+  topology: "scenarios/s1/emulation_templates/configs.clab.yaml"
+  deploy_script: "scenarios/s1/emulation_templates/deploy.sh"
+  destroy_script: "scenarios/s1/emulation_templates/destroy.sh"
+
+containerlab:
+  # must match "name:" in the clab yaml template
+  lab_name: "viper-s1-{{emu_id}}"
+  topo_filename: "viper-s1-{{emu_id}}.clab.yaml"
+
+ovs:
+  switches:
+    - "viper-s1-{{emu_id}}-sw1"
+    - "viper-s1-{{emu_id}}-sw2"
+
+  mirror:
+    enabled: true
+    switch: "viper-s1-{{emu_id}}-sw1"
+    source_port: "sw1-router"
+    output_port: "sw1-watcher"
+
+mgmt_endpoints:
+  watcher:
+    mgmt_ipv4: "172.20.{{emu_id}}.42"
+    api:
+      proto: "http"
+      port: 9000
+  attacker:
+    mgmt_ipv4: "172.20.{{emu_id}}.34"
+    api:
+      proto: "http"
+      port: 9000
+  defender: null
+  extras:
+    hmi_0:
+      mgmt_ipv4: "172.20.{{emu_id}}.22"
+
+    hmi_1:
+      mgmt_ipv4: "172.20.{{emu_id}}.23"
+
+    ews_0:
+      mgmt_ipv4: "172.20.{{emu_id}}.24"
+
+    plc_0:
+      mgmt_ipv4: "172.20.{{emu_id}}.12"
+
+    plc_1:
+      mgmt_ipv4: "172.20.{{emu_id}}.13"
+
+run_layout:
+  # relative to:
+  # viper_runs/emulations/scenario_2/<emu_id>/
+  rendered_dir: "rendered"
+  logs_dir: "logs"
+  data_dir: "data"

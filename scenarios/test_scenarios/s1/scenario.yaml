@@ -1,0 +1,33 @@
+scenario_id : 1
+description: "ViPER Scenario 1 - Basic ICS system"
+
+templates:
+  topology: "scenarios/s1/configs.clab.yaml"
+  deploy_script: "scenarios/s1/deploy.sh"
+  destroy_script: "scenarios/s1/destroy.sh"
+
+containerlab:
+  # must match how you set "name:" in the clab yaml template
+  lab_name: "viper-s1-{{emu_id}}"
+  topo_filename: "viper-s1-{{emu_id}}.clab.yaml"
+
+mgmt_endpoints:
+  attacker:
+    mgmt_ipv4: "172.20.{{emu_id}}.2"
+    api:
+      proto: "http"
+      port: 8080
+  defender:
+    mgmt_ipv4: "172.20.{{emu_id}}.3"
+    api:
+      proto: "http"
+      port: 8080
+
+run_layout:
+  # relative to viper_runs/emulations/scenario_1/<emu_id>/
+  rendered_dir: "rendered"
+  logs_dir: "logs"
+  data_dir: "data"
+
+
+

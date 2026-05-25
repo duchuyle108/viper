@@ -1,0 +1,614 @@
+name: viper-s1-1
+mgmt:
+  network: clab-1
+  ipv4-subnet: 172.20.1.0/24
+topology:
+  nodes:
+    viper-s1-1-sw1:
+      kind: ovs-bridge
+    viper-s1-1-sw2:
+      kind: ovs-bridge
+
+    # A system with 2 water tanks
+    ## Tank 0: IP: 10.1.11.2, Modbus port: 5020
+    water-tank-0:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.1.2
+      env:
+        PROCESS_CLASS: "src.basic_water_tank.basic_water_tank:BasicWaterTank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 0,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "ip": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+      exec:
+        - ip addr add 10.1.11.2/24 dev eth1
+        - ip link set eth1 up
+    ## Tank 1: IP: 10.1.11.3, Modbus port: 5020
+    water-tank-1:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.1.3
+      env:
+        PROCESS_CLASS: "src.basic_water_tank.basic_water_tank:BasicWaterTank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 1,
+            "time_interval": 0.2,
+            "state": {
+              "level": 3000
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "ip": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+      exec:
+        - ip addr add 10.1.11.3/24 dev eth1
+        - ip link set eth1 up
+
+    # Control subnet: IP: 10.1.10.0/24
+    # Two PLCs for each water tank
+    ## PLC0: IPs: 10.1.10.12 (connect to sw1) and 10.1.11.12 (connect to sw2)
+    plc-0:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.1.12
+      env:
+        WATER_TANK_IP: "10.1.11.2"
+        WATER_TANK_PORT: "5020"
+      exec:
+        - ip addr add 10.1.10.12/24 dev eth1
+        - ip addr add 10.1.11.12/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip route replace 10.1.20.0/24 via 10.1.10.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.10.1 dev eth1
+    ## PLC1: IPs: 10.1.10.13 (connect to sw1) and 10.1.11.13 (connect to sw2)
+    plc-1:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.1.13
+      env:
+        WATER_TANK_IP: "10.1.11.3"
+        WATER_TANK_PORT: "5020"
+      exec:
+        - ip addr add 10.1.10.13/24 dev eth1
+        - ip addr add 10.1.11.13/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip route replace 10.1.20.0/24 via 10.1.10.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.10.1 dev eth1
+
+    # Supervisory subnet: IP: 10.1.20.0/24
+    # Two HMIs and one EWS for the supervisory subnet
+    ## HMI-0: IP: 10.1.20.22 (connect to sw1)
+    hmi-0:
+      kind: linux
+      image: viper/hmi_v1:latest
+      mgmt-ipv4: 172.20.1.22
+      env:
+        POLL_INTERVAL_SECONDS: "2.0"
+        LAMBDA_PER_MIN: "0.2"
+        PLC_CONFIG: >-
+          [
+            {
+              "id": "0",
+              "name": "Tank 0",
+              "ip": "10.1.10.12",
+              "port": 502,
+              "unit_id": 1
+            },
+            {
+              "id": "1",
+              "name": "Tank 1",
+              "ip": "10.1.10.13",
+              "port": 502,
+              "unit_id": 1
+            }
+          ]
+
+
+      exec:
+        - ip addr add 10.1.20.22/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.10.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.30.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.20.1 dev eth1
+    ## HMI-1: IP: 10.1.20.23 (connect to sw1)
+    hmi-1:
+      kind: linux
+      image: viper/hmi_v1:latest
+      mgmt-ipv4: 172.20.1.23
+      env:
+        POLL_INTERVAL_SECONDS: "2.0"
+        LAMBDA_PER_MIN: "0.2"
+        PLC_CONFIG: >-
+          [
+            {
+              "id": "0",
+              "name": "Tank 0",
+              "ip": "10.1.10.12",
+              "port": 502,
+              "unit_id": 1
+            },
+            {
+              "id": "1",
+              "name": "Tank 1",
+              "ip": "10.1.10.13",
+              "port": 502,
+              "unit_id": 1
+            }
+          ]
+      exec:
+        - ip addr add 10.1.20.23/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.10.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.30.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.20.1 dev eth1
+    ## EWS-0: IP: 10.1.20.24 (connect to sw1)
+    ews-0:
+      kind: linux
+      image: viper/ews_v1:latest
+      mgmt-ipv4: 172.20.1.24
+      env:
+        LAMBDA_PER_MIN: "0.2"
+        PLCS_JSON: >
+          [
+            {
+              "name": "plc-0",
+              "ip": "10.1.10.12",
+              "web_port": 8080,
+              "modbus_port": 502,
+              "device_id": 1,
+              "username": "admin",
+              "password": "admin",
+              "tags": {
+                "level": {
+                  "kind": "input_register",
+                  "address": 100,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Raw tank level"
+                },
+                "level_pct": {
+                  "kind": "input_register",
+                  "address": 101,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Tank fill percentage"
+                },
+                "min_level": {
+                  "kind": "holding_register",
+                  "address": 1024,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Minimum tank threshold"
+                },
+                "max_level": {
+                  "kind": "holding_register",
+                  "address": 1025,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Maximum tank threshold"
+                },
+                "pump": {
+                  "kind": "coil",
+                  "address": 800,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Pump actuator"
+                },
+                "valve": {
+                  "kind": "coil",
+                  "address": 801,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Drain valve actuator"
+                }
+              }
+            },
+            {
+              "name": "plc-1",
+              "ip": "10.1.10.13",
+              "web_port": 8080,
+              "modbus_port": 502,
+              "device_id": 1,
+              "username": "admin",
+              "password": "admin",
+              "tags": {
+                "level": {
+                  "kind": "input_register",
+                  "address": 100,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Raw tank level"
+                },
+                "level_pct": {
+                  "kind": "input_register",
+                  "address": 101,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Tank fill percentage"
+                },
+                "min_level": {
+                  "kind": "holding_register",
+                  "address": 1024,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Minimum tank threshold"
+                },
+                "max_level": {
+                  "kind": "holding_register",
+                  "address": 1025,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Maximum tank threshold"
+                },
+                "pump": {
+                  "kind": "coil",
+                  "address": 800,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Pump actuator"
+                },
+                "valve": {
+                  "kind": "coil",
+                  "address": 801,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Drain valve actuator"
+                }
+              }
+            }
+          ]
+
+      exec:
+        - ip addr add 10.1.20.24/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.10.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.30.0/24 via 10.1.20.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.20.1 dev eth1
+
+    # Enterprise subnet: IP: 10.1.30.0/24
+    # Two clients and an attacker
+    ## Client-0: IP: 10.1.30.32 (connect to sw1)
+    client-0:
+      kind: linux
+      image: viper/client_v1:latest
+      mgmt-ipv4: 172.20.1.32
+      env:
+        CLIENT_ID: "client-0"
+        CLIENT_LAMBDA_PER_MINUTE: "0.8"
+        CLIENT_MIN_ACTIONS_PER_TURN: "2"
+        CLIENT_MAX_ACTIONS_PER_TURN: "6"
+        CLIENT_CONFIG_JSON: >-
+          {
+            "hosts": [
+              {
+                "id": "hmi-0",
+                "type": "hmi",
+                "ip": "10.1.20.22",
+                "http_port": 8000,
+                "weight": 0.4,
+                "username": "admin",
+                "password": "admin",
+                "plc_count": 2
+              },
+              {
+                "id": "hmi-1",
+                "type": "hmi",
+                "ip": "10.1.20.23",
+                "http_port": 8000,
+                "weight": 0.3,
+                "username": "admin",
+                "password": "admin",
+                "plc_count": 2
+              },
+              {
+                "id": "ews-0",
+                "type": "ews",
+                "ip": "10.1.20.24",
+                "ssh_port": 22,
+                "weight": 0.3,
+                "username": "engineer",
+                "password": "engineer",
+                "plc_count": 2
+              }
+            ]
+          }
+      exec:
+        - ip addr add 10.1.30.32/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.20.0/24 via 10.1.30.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.30.1 dev eth1
+    ## Client-1: IP: 10.1.30.33 (connect to sw1)
+    client-1:
+      kind: linux
+      image: viper/client_v1:latest
+      mgmt-ipv4: 172.20.1.33
+      env:
+        CLIENT_ID: "client-1"
+        CLIENT_LAMBDA_PER_MINUTE: "0.9"
+        CLIENT_MIN_ACTIONS_PER_TURN: "2"
+        CLIENT_MAX_ACTIONS_PER_TURN: "6"
+        CLIENT_CONFIG_JSON: >-
+          {
+            "hosts": [
+              {
+                "id": "hmi-0",
+                "type": "hmi",
+                "ip": "10.1.20.22",
+                "http_port": 8000,
+                "weight": 0.3,
+                "username": "admin",
+                "password": "admin",
+                "plc_count": 2
+              },
+              {
+                "id": "hmi-1",
+                "type": "hmi",
+                "ip": "10.1.20.23",
+                "http_port": 8000,
+                "weight": 0.3,
+                "username": "admin",
+                "password": "admin",
+                "plc_count": 2
+              },
+              {
+                "id": "ews-0",
+                "type": "ews",
+                "ip": "10.1.20.24",
+                "ssh_port": 22,
+                "weight": 0.4,
+                "username": "engineer",
+                "password": "engineer",
+                "plc_count": 2
+              }
+            ]
+          }
+
+      exec:
+        - ip addr add 10.1.30.33/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.20.0/24 via 10.1.30.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.30.1 dev eth1
+    ## Attacker: IP: 10.1.30.34 (connect to sw1)
+    attacker:
+      kind: linux
+      image: viper/attacker_v1:latest
+      mgmt-ipv4: 172.20.1.34
+      env:
+        ATTACKER_ID: "attacker-1"
+        # Strategy
+        ATTACKER_STRATEGY: "random"
+        ATTACKER_STEALTH_LEVEL: ""
+        TARGET_NETWORKS_JSON: >-
+          [
+            "10.1.20.0/24"
+          ]
+        ACTION_TIMEOUT_SECONDS: "30"
+        # API
+        API_HOST: "0.0.0.0"
+        API_PORT: "9000"
+        HOSTS_JSON: >
+          [
+            {
+              "id": "hmi-0",
+              "type": "hmi",
+              "ip": "10.1.20.22",
+              "web_port": 8000,
+              "web_credentials": [
+                {
+                  "username": "admin",
+                  "password": "admin"
+                }
+              ],
+              "plc_ids": ["0", "1"]
+            },
+            {
+              "id": "hmi-1",
+              "type": "hmi",
+              "ip": "10.1.20.23",
+              "web_port": 8000,
+              "web_credentials": [
+                {
+                  "username": "admin",
+                  "password": "admin"
+                }
+              ],
+              "plc_ids": ["0", "1"]
+            },
+            {
+              "id": "ews-0",
+              "type": "ews",
+              "ip": "10.1.20.24",
+              "ssh_port": 22,
+              "telnet_port": 23,
+              "smb_port": 445,
+              "ssh_credentials": [
+                {
+                  "username": "engineer",
+                  "password": "engineer"
+                }
+              ],
+              "telnet_credentials": [
+                {
+                  "username": "engineer",
+                  "password": "engineer"
+                }
+              ],
+              "plc_ids": ["0", "1"]
+            }
+          ]
+      cap-add:
+        - NET_ADMIN
+        - NET_RAW
+      exec:
+        - ip addr add 10.1.30.34/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.20.0/24 via 10.1.30.1 dev eth1
+        - ip route replace 10.1.99.0/24 via 10.1.30.1 dev eth1
+      ports:
+        - 9000:9000
+    # Management nodes: IP: 10.1.99.0/24
+    ## Watcher: for network monitoring (connect to sw1) IP: 10.1.99.42
+    watcher:
+      kind: linux
+      image: viper/watcher_v1:latest
+      mgmt-ipv4: 172.20.1.42
+      env:
+        LISTEN_IFACE: eth1
+        BPF_FILTER: ip
+        SLICE_TIMEOUT_S: "0.5"
+        SUBNETS_JSON: >-
+          {
+            "enterprise":"10.1.30.0/24",
+            "supervisory":"10.1.20.0/24",
+            "control":"10.1.10.0/24"
+          }
+        HOSTS_JSON: >-
+          {
+            "enterprise":{
+              "clients":{
+                "client-0":"10.1.30.32",
+                "client-1":"10.1.30.33"
+              },
+              "attackers":{
+                "attacker":"10.1.30.34"
+              }
+            },
+            "supervisory":{
+              "hmis":{
+                "hmi-0":"10.1.20.22",
+                "hmi-1":"10.1.20.23"
+              },
+              "ewss":{
+                "ews-0":"10.1.20.24"
+              }
+            },
+            "control":{
+              "plcs":{
+                "plc-0":"10.1.10.12",
+                "plc-1":"10.1.10.13"
+              }
+            }
+          }
+      cap-add:
+        - NET_ADMIN
+        - NET_RAW
+      exec:
+        - ip addr add 10.1.99.42/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.1.10.0/24 via 10.1.99.1 dev eth1
+        - ip route replace 10.1.20.0/24 via 10.1.99.1 dev eth1
+        - ip route replace 10.1.30.0/24 via 10.1.99.1 dev eth1
+      ports:
+        - 9001:9000
+    # Router:
+    router:
+      kind: linux
+      image: alpine:3.19
+      mgmt-ipv4: 172.20.1.254
+      cmd: "sh -lc 'sleep infinity'"
+      exec:
+        - apk add --no-cache iproute2 iptables
+        - ip link set eth1 up
+
+        # VLAN subinterfaces on sw1 trunk
+        - ip link add link eth1 name eth1.10 type vlan id 10
+        - ip link add link eth1 name eth1.20 type vlan id 20
+        - ip link add link eth1 name eth1.30 type vlan id 30
+        - ip link add link eth1 name eth1.99 type vlan id 99
+
+        - ip link set eth1.10 up
+        - ip link set eth1.20 up
+        - ip link set eth1.30 up
+        - ip link set eth1.99 up
+
+        # Gateway IPs
+        - ip addr add 10.1.10.1/24 dev eth1.10
+        - ip addr add 10.1.20.1/24 dev eth1.20
+        - ip addr add 10.1.30.1/24 dev eth1.30
+        - ip addr add 10.1.99.1/24 dev eth1.99
+
+        # Enable routing
+        - sysctl -w net.ipv4.ip_forward=1
+
+        # Forwarding policy
+        - iptables -P FORWARD ACCEPT
+        - iptables -F FORWARD
+
+        # Allow return traffic
+        - iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+        # Block direct enterprise <-> control traffic
+        - iptables -A FORWARD -s 10.1.30.0/24 -d 10.1.10.0/24 -j DROP
+        - iptables -A FORWARD -s 10.1.10.0/24 -d 10.1.30.0/24 -j DROP
+
+        # Allow security/watcher subnet to initiate to anywhere
+        - iptables -A FORWARD -s 10.1.99.0/24 -j ACCEPT
+
+        # Block new flows initiated toward security/watcher subnet
+        - iptables -A FORWARD -d 10.1.99.0/24 -m conntrack --ctstate NEW -j DROP
+
+  links:
+    # sw1 trunk to router
+    - endpoints: [ "viper-s1-1-sw1:sw1-router", "router:eth1" ]
+    # sw1 enterprise subnet
+    - endpoints: [ "viper-s1-1-sw1:sw1-client-0", "client-0:eth1" ]
+    - endpoints: [ "viper-s1-1-sw1:sw1-client-1", "client-1:eth1" ]
+    - endpoints: [ "viper-s1-1-sw1:sw1-attacker", "attacker:eth1" ]
+    # sw1 supervisory subnet
+    - endpoints: [ "viper-s1-1-sw1:sw1-hmi-0", "hmi-0:eth1" ]
+    - endpoints: [ "viper-s1-1-sw1:sw1-hmi-1", "hmi-1:eth1" ]
+    - endpoints: [ "viper-s1-1-sw1:sw1-ews-0", "ews-0:eth1" ]
+    # sw1 control subnet
+    - endpoints: [ "viper-s1-1-sw1:sw1-plc-0", "plc-0:eth1" ]
+    - endpoints: [ "viper-s1-1-sw1:sw1-plc-1", "plc-1:eth1" ]
+    # sw1 watcher / mirror output
+    - endpoints: [ "viper-s1-1-sw1:sw1-watcher", "watcher:eth1" ]
+    # sw2 isolated process subnet
+    - endpoints: [ "viper-s1-1-sw2:sw2-plc-0", "plc-0:eth2" ]
+    - endpoints: [ "viper-s1-1-sw2:sw2-plc-1", "plc-1:eth2" ]
+    - endpoints: [ "viper-s1-1-sw2:sw2-tank-0", "water-tank-0:eth1" ]
+    - endpoints: [ "viper-s1-1-sw2:sw2-tank-1", "water-tank-1:eth1" ]
