@@ -1,88 +1,53 @@
-import random
-
-from app.core.registry import get_hosts
+from typing import Any
 
 
-def as_process_id(value: object) -> str:
-    raw = str(value)
-    if raw.startswith("process-"):
-        return raw
-    return f"process-{raw}"
-
-
-def build_action_space() -> list[dict]:
-    actions = [
+def build_action_space(hosts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    actions: list[dict[str, Any]] = [
         {
-            "action": "idle",
-            "payload": {},
+            "action_type": "idle",
+            "target_host": None,
+            "target_process": None,
         },
         {
-            "action": "scan_network",
-            "payload": {
-                "host_id": "all",
-            },
+            "action_type": "scan_network",
+            "target_host": None,
+            "target_process": None,
         },
     ]
 
-    for host in get_hosts():
-        host_id = host["id"]
-
-        actions.append({
-            "action": "scan_host",
-            "payload": {
-                "host_id": host_id,
+    for host in hosts:
+        host_id = str(host["id"])
+        actions.extend([
+            {
+                "action_type": "scan_host",
+                "target_host": host_id,
+                "target_process": None,
             },
-        })
-
-        actions.append({
-            "action": "exploit_host",
-            "payload": {
-                "host_id": host_id,
+            {
+                "action_type": "exploit_host",
+                "target_host": host_id,
+                "target_process": None,
             },
-        })
-
-        actions.append({
-            "action": "inspect_host",
-            "payload": {
-                "host_id": host_id,
+            {
+                "action_type": "inspect_host",
+                "target_host": host_id,
+                "target_process": None,
             },
-        })
+        ])
 
-        for process_id in get_process_ids(host):
-            actions.append({
-                "action": "tamper_process",
-                "payload": {
-                    "host_id": host_id,
-                    "process_id": process_id,
-                },
-            })
+        for process_name in _get_processes(host):
+            actions.append(
+                {
+                    "action_type": "tamper_process",
+                    "target_host": host_id,
+                    "target_process": process_name,
+                }
+            )
 
     return actions
 
 
-def choose_random_action() -> dict:
-    action_space = build_action_space()
-
-    if not action_space:
-        return {
-            "action": "idle",
-            "payload": {},
-        }
-
-    return random.choice(action_space)
-
-
-def get_process_ids(host: dict) -> list[str]:
-    if "plc_ids" in host:
-        return [as_process_id(item) for item in host["plc_ids"]]
-
-    if "plc_count" in host:
-        return [
-            as_process_id(index)
-            for index in range(int(host["plc_count"]))
-        ]
-
-    if "target_plc_id" in host:
-        return [as_process_id(host["target_plc_id"])]
-
-    return ["process-0"]
+def _get_processes(host: dict[str, Any]) -> list[str]:
+    if "processes" in host:
+        return [str(item) for item in host["processes"] if str(item)]
+    return []

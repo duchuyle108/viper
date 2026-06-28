@@ -309,13 +309,13 @@ def main() -> None:
     parser.add_argument(
         "--input-dir",
         type=Path,
-        default=Path("/data/s1/emulation"),
+        default=Path("/Users/dhle/work/git_repos/viper/data/s1/emulation"),
     )
     parser.add_argument(
         "--output-json",
         type=Path,
         default=Path(
-            "/data/s1/observation/observation_distributions.json"
+            "/Users/dhle/work/git_repos/viper/data/s1/observation/observation_distributions.json"
         ),
     )
     parser.add_argument(

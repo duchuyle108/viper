@@ -1,16 +1,25 @@
 import random
 import time
+import os
 
 from fastapi import FastAPI
 
-from app.api.routes import router
-from app.core.config import API_HOST, API_PORT, RANDOM_SEED
+from app.core.config import LOG_LEVEL
+from app.mgmt.provider import AttackerMgmtProvider
+from app.utils.logging import build_logger
+from common.logging import get_default_log_file_path
+from common.mgmt_api import MgmtApiConfig, create_mgmt_router
 
-if RANDOM_SEED is None:
-    random.seed(time.time_ns())
-else:
-    random.seed(RANDOM_SEED)
+random.seed(time.time_ns())
 
 app = FastAPI(title="ViPER Attacker")
 
-app.include_router(router)
+os.environ.setdefault("MGMT_API_LOG_FILE_PATH", get_default_log_file_path("viper.attacker"))
+mgmt_config = MgmtApiConfig.from_env()
+logger = build_logger(
+    name="viper.attacker",
+    log_file_path=mgmt_config.log_file_path,
+    log_level=LOG_LEVEL,
+)
+logger.info("attacker service starting")
+app.include_router(create_mgmt_router(provider=AttackerMgmtProvider(), config=mgmt_config))

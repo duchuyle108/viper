@@ -1,0 +1,113 @@
+name: test-ews
+
+topology:
+  nodes:
+
+    water-tank:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.2
+
+      env:
+        PROCESS_CLASS: "basic_water_tank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 1,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "host": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+    plc:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.3
+
+      env:
+        WATER_TANK_IP: "172.20.20.2"
+        WATER_TANK_PORT: "5020"
+
+      ports:
+        - 8080:8080
+        - 502:502
+
+    ews:
+      kind: linux
+      image: viper/ews_v1:latest
+      env:
+        PLCS_JSON: >
+          [
+            {
+              "name": "tank-1-plc",
+              "host": "172.20.20.3",
+              "web_port": 8080,
+              "modbus_port": 502,
+              "device_id": 1,
+              "username": "admin",
+              "password": "admin",
+              "tags": {
+                "level": {
+                  "kind": "input_register",
+                  "address": 100,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Raw tank level"
+                },
+                "level_pct": {
+                  "kind": "input_register",
+                  "address": 101,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Tank fill percentage"
+                },
+                "min_level": {
+                  "kind": "holding_register",
+                  "address": 1024,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Minimum tank threshold"
+                },
+                "max_level": {
+                  "kind": "holding_register",
+                  "address": 1025,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Maximum tank threshold"
+                },
+                "pump": {
+                  "kind": "coil",
+                  "address": 800,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Pump actuator"
+                },
+                "valve": {
+                  "kind": "coil",
+                  "address": 801,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Drain valve actuator"
+                }
+              }
+            }
+          ]

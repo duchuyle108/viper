@@ -32,7 +32,7 @@ mgmt_endpoints:
     mgmt_ipv4: "172.20.{{emu_id}}.34"
     api:
       proto: "http"
-      port: 9000
+      port: 9999
   defender: null
   extras:
     hmi_0:

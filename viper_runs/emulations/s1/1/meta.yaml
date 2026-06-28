@@ -8,8 +8,8 @@ endpoints:
     mgmt_ipv4: 172.20.1.34
     api:
       proto: http
-      port: 9000
-      base_url: http://172.20.1.34:9000
+      port: 9999
+      base_url: http://172.20.1.34:9999
   watcher:
     mgmt_ipv4: 172.20.1.42
     api:
@@ -35,6 +35,6 @@ paths:
   deploy_script: /Users/dhle/work/git_repos/viper/viper_runs/emulations/s1/1/rendered/deploy.sh
   destroy_script: /Users/dhle/work/git_repos/viper/viper_runs/emulations/s1/1/rendered/destroy.sh
 status: rendered
-created_at: '2026-05-21T16:33:24.694608+00:00'
-updated_at: '2026-05-21T16:33:24.701882+00:00'
-last_rendered_at: '2026-05-21T16:33:24.700725+00:00'
+created_at: '2026-05-28T16:12:57.013242+00:00'
+updated_at: '2026-05-28T16:12:57.019276+00:00'
+last_rendered_at: '2026-05-28T16:12:57.018099+00:00'

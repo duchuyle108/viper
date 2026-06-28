@@ -3,6 +3,9 @@
 <head>
   <title>ViPER HMI</title>
   <link rel="stylesheet" href="/static/style.css">
+  {% for css_file in process_css_files %}
+  <link rel="stylesheet" href="{{ css_file }}">
+  {% endfor %}
 </head>
 
 <body>
@@ -11,8 +14,8 @@
 
   <header class="topbar">
     <div>
-      <h1>Water Tank HMI</h1>
-      <p>OpenPLC ModbusTCP monitoring panel</p>
+      <h1>Process HMI</h1>
+      <p>Runtime-driven process monitoring and control</p>
     </div>
 
     <form method="post" action="/logout">
@@ -21,104 +24,20 @@
   </header>
 
   <main class="grid">
-    {% for tank in tanks %}
-    <section class="card" data-tank-id="{{ tank.id }}">
-
-      <div class="card-header">
-        <div>
-          <h2>{{ tank.name }}</h2>
-
-          {% if tank.online %}
-            <span class="status online">● Online</span>
-          {% else %}
-            <span class="status offline">● Offline</span>
-          {% endif %}
-        </div>
-
-        <div class="level-badge">
-          <span class="level-pct">
-            {% if tank.online %}{{ tank.level_pct }}%{% else %}-{% endif %}
-          </span>
-        </div>
-      </div>
-
-      <div class="level-section">
-        <div class="tank-visual">
-          <div
-            class="water-fill"
-            style="height: {% if tank.online %}{{ tank.level_pct }}{% else %}0{% endif %}%"
-          ></div>
-        </div>
-
-        <div class="metrics">
-          <div class="metric">
-            <span>Level</span>
-            <strong class="level">
-              {% if tank.online %}{{ tank.level }}{% else %}-{% endif %}
-            </strong>
-          </div>
-
-          <div class="metric">
-            <span>Min</span>
-            <strong class="min-level">
-              {% if tank.online %}{{ tank.min_level }}{% else %}-{% endif %}
-            </strong>
-          </div>
-
-          <div class="metric">
-            <span>Max</span>
-            <strong class="max-level">
-              {% if tank.online %}{{ tank.max_level }}{% else %}-{% endif %}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="device-row">
-        <div class="device pump {% if tank.pump %}active{% endif %}">
-          <img class="device-icon" src="/static/images/pump.png" alt="Pump">
-          <span>Pump</span>
-          <strong class="pump-state">
-            {% if tank.pump %}ON{% else %}OFF{% endif %}
-          </strong>
-        </div>
-
-        <div class="device valve {% if tank.valve %}active{% endif %}">
-          <img class="device-icon" src="/static/images/valve.png" alt="Pump">
-          <span>Valve</span>
-          <strong class="valve-state">
-            {% if tank.valve %}OPEN{% else %}CLOSED{% endif %}
-          </strong>
-        </div>
-      </div>
-
-      {% if tank.online %}
-      <form class="parameter-form" method="post" action="/plcs/{{ tank.id }}/parameters" onsubmit="return validateLimits(this)">
-        <label>
-          Min level percentage
-          <input type="number" name="min_level" value="{{ tank.min_level }}" min="0" max="100" step="1" required>
-        </label>
-
-        <label>
-          Max level percentage
-          <input type="number" name="max_level" value="{{ tank.max_level }}" min="0" max="100" step="1" required>
-        </label>
-
-        <button type="submit">Save parameters</button>
-      </form>
-      {% else %}
-      <div class="error-box">
-        {{ tank.error }}
-      </div>
-      {% endif %}
-
-    </section>
+    {% for process in processes %}
+      {% include process.template_name %}
     {% endfor %}
   </main>
 
 </div>
 
+<script>
+  window.viperPollIntervalMs = {{ refresh_interval_ms }};
+</script>
 <script src="/static/app.js"></script>
+{% for js_file in process_js_files %}
+<script src="{{ js_file }}"></script>
+{% endfor %}
 
 </body>
 </html>

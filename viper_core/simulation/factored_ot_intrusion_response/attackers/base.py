@@ -51,7 +51,7 @@ class AdaptiveBasePolicy(AttackerPolicy):
         config: FactoredOTPOMDPConfig,
         host_values: dict[str, float] | None = None,
         process_values: dict[str, float] | None = None,
-        base_idle_probability: float = 0.20,
+        base_idle_probability: float = 0.25,
         min_idle_probability: float = 0.03,
         max_idle_probability: float = 0.80,
         idle_progress_slope: float = 0.30,
@@ -236,6 +236,35 @@ class AdaptiveBasePolicy(AttackerPolicy):
             process_uncertainty=process_uncertainty,
         )
 
+    def _redundancy_factor(
+        self,
+        action: AttackerActionState,
+        state: FactoredOTState,
+    ) -> float:
+        if action.target_host not in state.host_states:
+            return 1.0
+
+        host_state = state.host_states[action.target_host]
+        action_type = action.action_type.value
+
+        if action_type == "scan_host" and host_state in {
+            HostState.SCANNED,
+            HostState.EXPLOITED,
+            HostState.INSPECTED,
+        }:
+            return 0.25
+
+        if action_type == "exploit_host" and host_state in {
+            HostState.EXPLOITED,
+            HostState.INSPECTED,
+        }:
+            return 0.30
+
+        if action_type == "inspect_host" and host_state == HostState.INSPECTED:
+            return 0.45
+
+        return 1.0
+
     def choose_action(self, state: FactoredOTState, score_fn) -> AttackerActionState:
         actions = self._valid_actions(state)
         idle = actions[0]
@@ -249,6 +278,7 @@ class AdaptiveBasePolicy(AttackerPolicy):
             for action in non_idle:
                 features = self._features(action, state)
                 weight = max(0.01, score_fn(features, state))
+                weight *= self._redundancy_factor(action, state)
                 weighted_actions.append(action)
                 weights.append(weight)
             chosen = random.choices(weighted_actions, weights=weights, k=1)[0]

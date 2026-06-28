@@ -27,11 +27,17 @@ class _FactoredOTParticleFilter:
         num_particles: int,
         resample_threshold_ratio: float = 0.5,
         random_seed: int | None = None,
+        reset_broad_belief_after_failures: int | None = None,
+        broad_reset_prior_fraction: float = 0.2,
     ):
         if num_particles <= 0:
             raise ValueError("num_particles must be positive")
         if not 0.0 < resample_threshold_ratio <= 1.0:
             raise ValueError("resample_threshold_ratio must be in (0, 1]")
+        if reset_broad_belief_after_failures is not None and reset_broad_belief_after_failures <= 0:
+            raise ValueError("reset_broad_belief_after_failures must be positive when set")
+        if not 0.0 <= broad_reset_prior_fraction <= 1.0:
+            raise ValueError("broad_reset_prior_fraction must be in [0, 1]")
 
         self.env = env
         self.filter_observation_model = filter_observation_model
@@ -39,6 +45,10 @@ class _FactoredOTParticleFilter:
         self.resample_threshold_ratio = resample_threshold_ratio
         self.random = random.Random(random_seed)
         self.particles = _ParticleSet(states=[], weights=[])
+        self.reset_broad_belief_after_failures = reset_broad_belief_after_failures
+        self.broad_reset_prior_fraction = broad_reset_prior_fraction
+        self.consecutive_zero_likelihood_failures = 0
+        self.last_update_mode = "exact"
 
     def reset(self, initial_observation: FactoredOTObservation) -> None:
         initial_states = [
@@ -48,6 +58,8 @@ class _FactoredOTParticleFilter:
 
         uniform_weights = [1.0 / self.num_particles] * self.num_particles
         self.particles = _ParticleSet(states=initial_states, weights=uniform_weights)
+        self.consecutive_zero_likelihood_failures = 0
+        self.last_update_mode = "exact"
         self._weight_from_observation(
             defender_action=None,
             observation=initial_observation,
@@ -83,10 +95,32 @@ class _FactoredOTParticleFilter:
             propagated_states.append(next_particle_state)
             propagated_weights.append(prior_weight * likelihood)
 
-        self.particles = _ParticleSet(
-            states=propagated_states,
-            weights=self._normalise_weights(propagated_weights),
-        )
+        if any(weight > 0.0 for weight in propagated_weights):
+            self.consecutive_zero_likelihood_failures = 0
+            self.last_update_mode = "exact"
+            next_particles = _ParticleSet(
+                states=propagated_states,
+                weights=self._normalise_weights(propagated_weights),
+            )
+        else:
+            self.consecutive_zero_likelihood_failures += 1
+            if (
+                self.reset_broad_belief_after_failures is not None
+                and self.consecutive_zero_likelihood_failures >= self.reset_broad_belief_after_failures
+            ):
+                next_particles = self._broad_reset_particles(
+                    propagated_states=propagated_states,
+                )
+                self.consecutive_zero_likelihood_failures = 0
+                self.last_update_mode = "broad_reset"
+            else:
+                next_particles = _ParticleSet(
+                    states=propagated_states,
+                    weights=list(self.particles.weights),
+                )
+                self.last_update_mode = "predict_only"
+
+        self.particles = next_particles
         self._maybe_resample()
 
     def belief_vector(self, aggregator: FactoredOTBeliefAggregator) -> np.ndarray:
@@ -118,7 +152,25 @@ class _FactoredOTParticleFilter:
                 action=defender_action,
             )
             weighted.append(prior_weight * likelihood)
-        self.particles.weights = self._normalise_weights(weighted)
+        if any(weight > 0.0 for weight in weighted):
+            self.consecutive_zero_likelihood_failures = 0
+            self.last_update_mode = "exact"
+            self.particles.weights = self._normalise_weights(weighted)
+            return
+
+        self.consecutive_zero_likelihood_failures += 1
+        if (
+            self.reset_broad_belief_after_failures is not None
+            and self.consecutive_zero_likelihood_failures >= self.reset_broad_belief_after_failures
+        ):
+            self.particles = self._broad_reset_particles(
+                propagated_states=self.particles.states,
+            )
+            self.consecutive_zero_likelihood_failures = 0
+            self.last_update_mode = "broad_reset"
+            return
+
+        self.last_update_mode = "predict_only"
 
     def _maybe_resample(self) -> None:
         ess = self.effective_sample_size()
@@ -154,6 +206,38 @@ class _FactoredOTParticleFilter:
             return [1.0 / len(weights)] * len(weights)
         return [weight / total for weight in weights]
 
+    def _broad_reset_particles(
+        self,
+        propagated_states: list[FactoredOTState],
+    ) -> _ParticleSet:
+        prior_injections = round(self.num_particles * self.broad_reset_prior_fraction)
+        propagated_count = self.num_particles - prior_injections
+
+        reset_states: list[FactoredOTState] = []
+        if propagated_states:
+            reset_states.extend(
+                self.random.choices(
+                    propagated_states,
+                    k=propagated_count,
+                )
+            )
+
+        for _ in range(prior_injections):
+            reset_states.append(self.env.initial_state_sampler.sample())
+
+        if len(reset_states) < self.num_particles:
+            reset_states.extend(
+                self.random.choices(
+                    propagated_states or [self.env.initial_state_sampler.sample()],
+                    k=self.num_particles - len(reset_states),
+                )
+            )
+
+        return _ParticleSet(
+            states=reset_states,
+            weights=[1.0 / self.num_particles] * self.num_particles,
+        )
+
 
 class ParticleFilterBeliefOTGymEnv(gym.Env):
     metadata = {"render_modes": []}
@@ -165,6 +249,8 @@ class ParticleFilterBeliefOTGymEnv(gym.Env):
         num_particles: int = 500,
         resample_threshold_ratio: float = 0.5,
         random_seed: int | None = None,
+        reset_broad_belief_after_failures: int | None = None,
+        broad_reset_prior_fraction: float = 0.2,
     ):
         super().__init__()
 
@@ -197,6 +283,8 @@ class ParticleFilterBeliefOTGymEnv(gym.Env):
             num_particles=num_particles,
             resample_threshold_ratio=resample_threshold_ratio,
             random_seed=random_seed,
+            reset_broad_belief_after_failures=reset_broad_belief_after_failures,
+            broad_reset_prior_fraction=broad_reset_prior_fraction,
         )
 
     def reset(self, *, seed=None, options=None):
@@ -223,6 +311,10 @@ class ParticleFilterBeliefOTGymEnv(gym.Env):
         info = dict(info)
         info["belief_effective_sample_size"] = self.filter.effective_sample_size()
         info["belief_num_particles"] = self.filter.num_particles
+        info["belief_update_mode"] = self.filter.last_update_mode
+        info["belief_zero_likelihood_failures"] = (
+            self.filter.consecutive_zero_likelihood_failures
+        )
         return belief_vector, reward, terminated, truncated, info
 
     def render(self):

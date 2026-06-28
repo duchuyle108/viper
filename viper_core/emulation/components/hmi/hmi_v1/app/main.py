@@ -1,150 +1,98 @@
-import os
-import random
 import threading
 import time
 
-from fastapi import FastAPI, Form, HTTPException, Request
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.auth import create_session_token, is_authenticated
-from app.db import init_db, verify_user
-from app.modbus_client import load_plcs, read_tank, write_parameters
+from app.background_activities import background_activity_loop, polling_loop
+from app.core.auth import create_session_token, is_authenticated
+from app.core.config import (
+    get_poll_interval_seconds,
+    get_web_host,
+    get_web_port,
+)
+from app.core.db import init_db, verify_user
+from app.core.runtime_context import component_name, logger, mgmt_config
+from app.mgmt_api import HmiMgmtProvider
+from app.services.process_service import (
+    get_current_processes,
+    get_process_assets,
+    get_process_by_name,
+    load_processes,
+    parse_process_controls,
+    write_process_controls,
+)
+from common.mgmt_api import create_mgmt_api
 
-POLL_INTERVAL_SECONDS = float(os.getenv("POLL_INTERVAL_SECONDS", "1.0"))
-LAMBDA_PER_MIN = float(os.getenv("LAMBDA_PER_MIN", "0.0"))
+web_app = FastAPI(title="ViPER HMI Web")
+mgmt_api_app = create_mgmt_api(
+    provider=HmiMgmtProvider(process_snapshot_fn=lambda: get_current_processes()),
+    config=mgmt_config,
+)
 
-PLC_CACHE: dict[str, dict] = {}
-PLC_CACHE_LOCK = threading.Lock()
-
-app = FastAPI(title="ViPER HMI")
-
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
-
+web_app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 
-def polling_loop() -> None:
-    while True:
-        updated_cache = {}
-
-        for plc in load_plcs():
-            tank_state = read_tank(plc)
-            updated_cache[plc["id"]] = tank_state
-
-        with PLC_CACHE_LOCK:
-            PLC_CACHE.clear()
-            PLC_CACHE.update(updated_cache)
-
-        time.sleep(POLL_INTERVAL_SECONDS)
-
-
-def benign_activity_loop() -> None:
-    while True:
-        if LAMBDA_PER_MIN <= 0:
-            time.sleep(5)
-            continue
-
-        lambda_per_second = LAMBDA_PER_MIN / 60.0
-        wait_time = random.expovariate(lambda_per_second)
-
-        time.sleep(wait_time)
-
-        plcs = load_plcs()
-
-        if not plcs:
-            continue
-
-        selected_plcs = random.sample(
-            plcs,
-            random.randint(1, len(plcs)),
-        )
-
-        for plc in selected_plcs:
-            try:
-                min_level = 30
-                max_level = 70
-
-                write_parameters(
-                    plc=plc,
-                    min_level=min_level,
-                    max_level=max_level,
-                )
-
-                print(
-                    "[BENIGN] "
-                    f"plc={plc['id']} "
-                    f"min_level={min_level} "
-                    f"max_level={max_level}",
-                    flush=True,
-                )
-
-            except Exception as exc:
-                print(
-                    "[BENIGN ERROR] "
-                    f"plc={plc['id']} "
-                    f"error={exc}",
-                    flush=True,
-                )
-
-
-@app.on_event("startup")
+@web_app.on_event("startup")
 def startup() -> None:
     init_db()
 
-    polling_thread = threading.Thread(
-        target=polling_loop,
-        daemon=True,
-    )
+    polling_thread = threading.Thread(target=polling_loop, daemon=True, name="hmi-polling")
     polling_thread.start()
 
-    benign_thread = threading.Thread(
-        target=benign_activity_loop,
+    background_thread = threading.Thread(
+        target=background_activity_loop,
+        args=(logger,),
         daemon=True,
+        name="hmi-background-activity",
     )
-    benign_thread.start()
+    background_thread.start()
 
 
-def get_cached_tanks() -> list[dict]:
-    with PLC_CACHE_LOCK:
-        return list(PLC_CACHE.values())
-
-
-@app.get("/", response_class=HTMLResponse)
+@web_app.get("/", response_class=HTMLResponse)
 def index(request: Request):
     if not is_authenticated(request):
         return RedirectResponse("/login", status_code=303)
 
+    process_configs = load_processes()
+    process_assets = get_process_assets(process_configs)
     return templates.TemplateResponse(
-        name="index.html",
-        context={
+        request,
+        "index.html",
+        {
             "request": request,
-            "tanks": get_cached_tanks(),
+            "processes": get_current_processes(),
+            "process_css_files": process_assets["css_files"],
+            "process_js_files": process_assets["js_files"],
+            "refresh_interval_ms": int(get_poll_interval_seconds() * 1000),
         },
-        request=request,
     )
 
 
-@app.get("/login", response_class=HTMLResponse)
+@web_app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
     return templates.TemplateResponse(
-        name="login.html",
-        context={"request": request},
-        request=request,
+        request,
+        "login.html",
+        {"request": request},
     )
 
 
-@app.post("/login")
-def login(
-    username: str = Form(...),
-    password: str = Form(...),
+@web_app.post("/login")
+async def login(
+    request: Request,
 ):
+    form_data = await request.form()
+    username = str(form_data.get("username", ""))
+    password = str(form_data.get("password", ""))
     if not verify_user(username, password):
         raise HTTPException(status_code=401, detail="Invalid login")
 
     response = RedirectResponse("/", status_code=303)
-
     response.set_cookie(
         key="viper_hmi_session",
         value=create_session_token(username),
@@ -153,70 +101,70 @@ def login(
         path="/",
         max_age=3600,
     )
-
     return response
 
 
-@app.post("/logout")
+@web_app.post("/logout")
 def logout():
     response = RedirectResponse("/login", status_code=303)
-
-    response.delete_cookie(
-        key="viper_hmi_session",
-        path="/",
-    )
-
+    response.delete_cookie(key="viper_hmi_session", path="/")
     return response
 
 
-@app.get("/api/tanks")
-def api_tanks(request: Request):
+@web_app.get("/api/processes")
+def api_processes(request: Request):
     if not is_authenticated(request):
-        return {"authenticated": False, "tanks": []}
+        return []
 
-    return get_cached_tanks()
+    return get_current_processes()
 
 
-@app.post("/plcs/{plc_id}/parameters")
-def update_parameters(
+@web_app.post("/processes/{process_name}/parameters")
+async def update_parameters(
     request: Request,
-    plc_id: str,
-    min_level: int = Form(...),
-    max_level: int = Form(...),
+    process_name: str,
 ):
     if not is_authenticated(request):
         return RedirectResponse("/login", status_code=303)
 
-    if min_level < 0 or min_level > 100:
-        raise HTTPException(
-            status_code=400,
-            detail="min_level must be between 0 and 100",
-        )
+    process_cfg = get_process_by_name(process_name)
+    if process_cfg is None:
+        raise HTTPException(status_code=404, detail="Process not found")
 
-    if max_level < 0 or max_level > 100:
-        raise HTTPException(
-            status_code=400,
-            detail="max_level must be between 0 and 100",
-        )
+    form_data = await request.form()
+    try:
+        controls = parse_process_controls(process_cfg, form_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if min_level >= max_level:
-        raise HTTPException(
-            status_code=400,
-            detail="min_level must be less than max_level",
-        )
-
-    plc = next(
-        (item for item in load_plcs() if item["id"] == plc_id),
-        None,
-    )
-
-    if plc is None:
-        raise HTTPException(status_code=404, detail="PLC not found")
-
-    write_parameters(
-        plc=plc,
-        min_level=min_level,
-        max_level=max_level,
-    )
-
+    write_process_controls(process_cfg, controls)
     return RedirectResponse("/", status_code=303)
+
+
+def _run_server(app: FastAPI, host: str, port: int, name: str) -> threading.Thread:
+    def _serve() -> None:
+        uvicorn.run(app, host=host, port=port, log_level="info")
+
+    thread = threading.Thread(target=_serve, daemon=True, name=name)
+    thread.start()
+    return thread
+
+
+def main() -> None:
+    logger.info(
+        "starting_hmi component=%s web_host=%s web_port=%s mgmt_host=%s mgmt_port=%s",
+        component_name,
+        get_web_host(),
+        get_web_port(),
+        mgmt_config.host,
+        mgmt_config.port,
+    )
+    _run_server(web_app, host=get_web_host(), port=get_web_port(), name="hmi-web")
+    _run_server(mgmt_api_app, host=mgmt_config.host, port=mgmt_config.port, name="hmi-mgmt-api")
+
+    while True:
+        time.sleep(3600)
+
+
+if __name__ == "__main__":
+    main()

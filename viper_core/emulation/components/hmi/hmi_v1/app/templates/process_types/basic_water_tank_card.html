@@ -1,0 +1,103 @@
+<section class="card" data-process-name="{{ process.name }}" data-process-type="{{ process.type }}">
+
+  <div class="card-header">
+    <div>
+      <h2>{{ process.name }}</h2>
+      <p class="process-type">{{ process.type }}</p>
+
+      {% if process.online %}
+        <span class="status online">● Online</span>
+      {% else %}
+        <span class="status offline">● Offline</span>
+      {% endif %}
+    </div>
+
+    <div class="level-badge">
+      <span class="level-pct">
+        {% if process.online %}{{ process.level_pct }}%{% else %}-{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="level-section">
+    <div class="tank-visual">
+      <div
+        class="water-fill"
+        style="height: {% if process.online %}{{ process.level_pct }}{% else %}0{% endif %}%"
+      ></div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <span>PLC</span>
+        <strong class="plc-endpoint">{{ process.plc_ip }}:{{ process.plc_modbus_port }}</strong>
+      </div>
+
+      <div class="metric">
+        <span>Level</span>
+        <strong class="level">
+          {% if process.online %}{{ process.level }}{% else %}-{% endif %}
+        </strong>
+      </div>
+
+      <div class="metric">
+        <span>Min</span>
+        <strong class="min-level">
+          {% if process.online %}{{ process.min_level }}{% else %}-{% endif %}
+        </strong>
+      </div>
+
+      <div class="metric">
+        <span>Max</span>
+        <strong class="max-level">
+          {% if process.online %}{{ process.max_level }}{% else %}-{% endif %}
+        </strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="device-row">
+    <div class="device pump {% if process.pump %}active{% endif %}">
+      <img class="device-icon" src="{{ process.static_asset_prefix }}/pump.png" alt="Pump">
+      <span>Pump</span>
+      <strong class="pump-state">
+        {% if process.pump %}ON{% else %}OFF{% endif %}
+      </strong>
+    </div>
+
+    <div class="device valve {% if process.valve %}active{% endif %}">
+      <img class="device-icon" src="{{ process.static_asset_prefix }}/valve.png" alt="Valve">
+      <span>Valve</span>
+      <strong class="valve-state">
+        {% if process.valve %}OPEN{% else %}CLOSED{% endif %}
+      </strong>
+    </div>
+  </div>
+
+  {% if process.online %}
+  <form
+    class="parameter-form"
+    data-process-type="{{ process.type }}"
+    method="post"
+    action="/processes/{{ process.name }}/parameters"
+    onsubmit="return validateProcessForm(this)"
+  >
+    <label>
+      Min level percentage
+      <input type="number" name="min_level" value="{{ process.min_level }}" min="0" max="100" step="1" required>
+    </label>
+
+    <label>
+      Max level percentage
+      <input type="number" name="max_level" value="{{ process.max_level }}" min="0" max="100" step="1" required>
+    </label>
+
+    <button type="submit">Save parameters</button>
+  </form>
+  {% else %}
+  <div class="error-box">
+    {{ process.error }}
+  </div>
+  {% endif %}
+
+</section>

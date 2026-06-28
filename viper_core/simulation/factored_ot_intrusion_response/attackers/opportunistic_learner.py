@@ -1,9 +1,31 @@
-from ..mdp.states import AttackerActionState, FactoredOTState
+import random
+
+from ..mdp.states import AttackerActionType, AttackerActionState, FactoredOTState
 from .base import ActionFeatures, AdaptiveBasePolicy
 
 
 class OpportunisticLearnerPolicy(AdaptiveBasePolicy):
     def sample_action(self, state: FactoredOTState) -> AttackerActionState:
+        actions = self._valid_actions(state)
+        idle = actions[0]
+        non_idle = actions[1:]
+
+        # Hard bias: if we already have kill-chain actions, avoid scan actions.
+        chain_actions = [
+            action
+            for action in non_idle
+            if action.action_type
+            in {
+                AttackerActionType.EXPLOIT_HOST,
+                AttackerActionType.INSPECT_HOST,
+                AttackerActionType.TAMPER_PROCESS,
+            }
+        ]
+        candidate_actions = chain_actions if chain_actions else non_idle
+
+        if random.random() < self._idle_probability(state):
+            return idle
+
         def score(features: ActionFeatures, _state: FactoredOTState) -> float:
             action_type = features.action.action_type.value
             anti_interrupt = 1.0 - min(1.0, features.host_interrupt + features.process_interrupt)
@@ -31,4 +53,10 @@ class OpportunisticLearnerPolicy(AdaptiveBasePolicy):
 
             return 0.1
 
-        return self.choose_action(state=state, score_fn=score)
+        weights = []
+        for action in candidate_actions:
+            features = self._features(action, state)
+            weight = max(0.01, score(features, state))
+            weight *= self._redundancy_factor(action, state)
+            weights.append(weight)
+        return random.choices(candidate_actions, weights=weights, k=1)[0]

@@ -4,6 +4,7 @@ from scenarios.s1.simulation.config.factored_ot_pomdp_config import (
     make_factored_ot_pomdp_config,
 )
 from scenarios.s1.simulation.config.observation_model_loader import (
+    load_factored_joint_observation_model,
     load_factored_independent_observation_model,
 )
 from scenarios.s1.simulation.config.training_config import (
@@ -13,6 +14,7 @@ from scenarios.s1.simulation.config.training_config import (
     LOG_DIR,
     METRICS_JSONL_NAME,
     MODEL_DIR,
+    JOINT_OBSERVATION_JSON,
     OBSERVATION_JSON,
     PPO_BATCH_SIZE,
     PPO_CLIP_RANGE,
@@ -50,6 +52,7 @@ from viper_core.simulation.factored_ot_intrusion_response.pomdp.gym_mappers impo
 
 # Observation mapper range
 MAX_TRAFFIC_VALUE = 10_000.0
+USE_JOINT_OBSERVATION_MODEL = False
 
 # Metrics / monitor / checkpoint
 METRICS_CSV_NAME = f"ppo_training_log_seed{TRAINING_RANDOM_SEED}.csv"
@@ -62,11 +65,18 @@ def make_env_with_attacker(
     if attacker_name not in {"opportunistic", "explorative", "stealthy_adaptive"}:
         raise ValueError(f"Unknown attacker_name: {attacker_name}")
 
-    observation_model = load_factored_independent_observation_model(
-        path=OBSERVATION_JSON,
-        hosts=config.hosts,
-        processes=config.processes,
-    )
+    if USE_JOINT_OBSERVATION_MODEL:
+        observation_model = load_factored_joint_observation_model(
+            path=JOINT_OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    else:
+        observation_model = load_factored_independent_observation_model(
+            path=OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
 
     base_env = FactoredOTPOMDPEnv(
         config=config,
@@ -106,6 +116,7 @@ def main() -> None:
         if METRICS_JSONL_NAME.strip()
         else None
     )
+    model_name = f"ppo_multi_attacker_seed_{TRAINING_RANDOM_SEED}"
 
     ppo_config = PPOConfig(
         total_timesteps=TOTAL_TIMESTEPS,
@@ -125,6 +136,7 @@ def main() -> None:
         mlp_hidden_layers=[PPO_POLICY_HIDDEN_SIZE, PPO_POLICY_HIDDEN_SIZE],
         confidence_interval_percentage=CONFIDENCE_INTERVAL_PERCENTAGE,
         model_checkpoint_dir=MODEL_DIR,
+        checkpoint_prefix=model_name,
         save_periodic_every_rollouts=SAVE_PERIODIC_EVERY_ROLLOUTS,
         save_best_update=SAVE_BEST_UPDATE,
         metrics_csv_path=metrics_csv_path,
@@ -140,7 +152,7 @@ def main() -> None:
     agent = PPOAgent(config=ppo_config)
     policy = agent.train(train_envs=train_envs)
 
-    final_model_path = MODEL_DIR / f"ppo_multi_attacker_seed{TRAINING_RANDOM_SEED}.zip"
+    final_model_path = MODEL_DIR / f"{model_name}.zip"
     policy.save(final_model_path)
     print(f"Saved model: {final_model_path}")
 

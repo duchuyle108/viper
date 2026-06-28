@@ -18,12 +18,13 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY attacker/attacker_v1/requirements.txt /app/requirements.txt
 
 RUN pip3 install --break-system-packages -r requirements.txt
 
-COPY app /app/app
+COPY attacker/attacker_v1/app /app/app
+COPY common /app/common
 
-EXPOSE 9000
+EXPOSE 9999
 
-CMD ["sh", "-c", "uvicorn app.main:app --host ${API_HOST} --port ${API_PORT}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host ${MGMT_API_HOST:-0.0.0.0} --port ${MGMT_API_PORT:-9999}"]

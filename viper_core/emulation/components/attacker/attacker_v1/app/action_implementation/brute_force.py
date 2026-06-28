@@ -74,7 +74,7 @@ def hydra_telnet(
 
 def hydra_http_login(
     host_ip: str,
-    web_port: int,
+    http_port: int,
     valid_credentials: list[dict],
     stealth_level: int,
 ) -> bool:
@@ -87,7 +87,7 @@ def hydra_http_login(
     command = build_hydra_command(
         service="http-post-form",
         host_ip=host_ip,
-        port=web_port,
+        port=http_port,
         users_file=users_file,
         passwords_file=passwords_file,
         profile=profile,

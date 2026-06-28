@@ -14,11 +14,11 @@ def generate_st_program() -> str:
     )
 
     return f"""
-PROGRAM attack_{suffix}
-VAR
-    x : INT := 0;
-END_VAR
-
-x := x + 1;
-END_PROGRAM
-""".strip()
+        PROGRAM attack_{suffix}
+        VAR
+        x : INT := 0;
+        END_VAR
+        
+        x := x + 1;
+        END_PROGRAM
+    """.strip()

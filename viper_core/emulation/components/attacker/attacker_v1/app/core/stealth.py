@@ -31,8 +31,7 @@ STEALTH_PROFILES = {
         "hydra_stop_early_probability": 0.1,
         "hydra_verbose_probability": 0.7,
 
-        # Exploit/manipulation behaviour
-        "payload_size_kb": [256, 512, 1024],
+        # Exploit/manipulation behaviour        "payload_size_kb": [256, 512, 1024],
         "ews_main_actions_min": 1,
         "ews_main_actions_max": 3,
         "extra_noise_actions_min": 8,

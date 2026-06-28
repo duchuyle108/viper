@@ -93,6 +93,7 @@ class RecurrentPPOAgent(Agent):
                 monitor=self.monitor,
                 env_names=env_names,
                 checkpoint_dir=self.config.model_checkpoint_dir,
+                checkpoint_prefix=self.config.checkpoint_prefix,
                 save_periodic_every_rollouts=self.config.save_periodic_every_rollouts,
                 save_best_update=self.config.save_best_update,
             )

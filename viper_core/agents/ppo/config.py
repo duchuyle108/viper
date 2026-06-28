@@ -34,6 +34,7 @@ class PPOConfig:
 
     # Model checkpointing
     model_checkpoint_dir: Path | None = None
+    checkpoint_prefix: str = "ppo"
     save_periodic_every_rollouts: int | None = None
     save_best_update: bool = False
 

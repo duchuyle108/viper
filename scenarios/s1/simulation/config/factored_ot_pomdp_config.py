@@ -14,27 +14,29 @@ HOST_PROCESS_MAP = {
 }
 HORIZON = 100
 EXPLOITATION_SUCCESS_PROBS = {
-    "hmi-0": 0.75,
-    "hmi-1": 0.75,
+    "hmi-0": 0.7,
+    "hmi-1": 0.7,
     "ews-0": 0.6,
 }
 DISCOUNT_FACTOR = 1.0
 
 HOST_STATE_REWARDS = {
     HostState.UNDISCOVERED: 0.0,
-    HostState.DISCOVERED: -0.1,
-    HostState.SCANNED: -0.2,
-    HostState.EXPLOITED: -1.0,
-    HostState.INSPECTED: -2.0,
+    HostState.DISCOVERED: 0.0,
+    HostState.SCANNED: -0.1,
+    HostState.EXPLOITED: -1.5,
+    HostState.INSPECTED: -3.0,
 }
+
 PROCESS_STATE_REWARDS = {
     ProcessState.WORKING: 0.0,
-    ProcessState.CORRUPTED: -5.0,
+    ProcessState.CORRUPTED: -10.0,
 }
+
 RESTART_HOST_REWARDS = {
     "hmi-0": -1.5,
     "hmi-1": -1.5,
-    "ews-0": -2.5,
+    "ews-0": -2.0,
 }
 
 RESTART_PROCESS_REWARDS = {

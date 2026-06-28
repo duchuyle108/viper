@@ -4,7 +4,7 @@ TAG ?= latest
 .PHONY: build
 
 build:
-	docker build -t $(IMAGE):$(TAG) .
+	docker build -f Dockerfile -t $(IMAGE):$(TAG) ..
 
 clean:
 	docker rmi $(IMAGE):$(TAG)

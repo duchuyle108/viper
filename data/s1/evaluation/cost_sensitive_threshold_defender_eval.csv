@@ -1,0 +1,5 @@
+scope,episodes,mean_reward,std_reward,ci95_low,ci95_high
+opportunistic,100,-103.606,6.7771,-104.9343,-102.2777
+explorative,100,-159.588,84.8709,-176.2227,-142.9533
+stealthy_adaptive,100,-153.5,109.5618,-174.9741,-132.0259
+overall,300,-138.898,83.7001,-148.3696,-129.4264

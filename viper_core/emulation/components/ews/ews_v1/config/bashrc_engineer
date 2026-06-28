@@ -1,4 +1,4 @@
-export PATH="$PATH:/opt/ews/apps/plcctl"
+export PATH="$PATH:/usr/local/bin"
 
 alias ll='ls -alF'
 alias plc='plcctl'

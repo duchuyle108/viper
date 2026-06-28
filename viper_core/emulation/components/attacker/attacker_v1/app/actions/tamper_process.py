@@ -78,13 +78,9 @@ def execute(
 
     host_ip = host["ip"]
     host_type = host["type"]
-    web_port = host.get("web_port", 80)
-    web_credentials = host.get("web_credentials", [])
-    plc_id = (
-        process_id.removeprefix("process-")
-        if process_id.startswith("process-")
-        else process_id
-    )
+    http_port = host.get("http_port", 80)
+    http_credentials = host.get("http_credentials", [])
+    plc_id = process_id
 
     completed_steps = []
 
@@ -95,33 +91,33 @@ def execute(
             if step == "change_parameters":
                 hmi.change_parameters(
                     host_ip,
-                    web_port,
+                    http_port,
                     plc_id,
-                    web_credentials,
+                    http_credentials,
                 )
 
             elif step == "visit_dashboard":
-                hmi.visit_dashboard(host_ip, web_port, web_credentials)
+                hmi.visit_dashboard(host_ip, http_port, http_credentials)
 
             elif step == "visit_tank_api":
-                hmi.visit_tank_api(host_ip, web_port, web_credentials)
+                hmi.visit_tank_api(host_ip, http_port, http_credentials)
 
             elif step == "visit_login_page":
-                hmi.visit_login_page(host_ip, web_port)
+                hmi.visit_login_page(host_ip, http_port)
 
             elif step == "probe_invalid_page":
-                hmi.probe_invalid_page(host_ip, web_port)
+                hmi.probe_invalid_page(host_ip, http_port)
 
             elif step == "probe_sql_parameters":
                 hmi.probe_sql_parameters(
                     host_ip,
-                    web_port,
+                    http_port,
                     plc_id,
-                    web_credentials,
+                    http_credentials,
                 )
 
             elif step == "probe_debug_paths":
-                hmi.probe_debug_paths(host_ip, web_port)
+                hmi.probe_debug_paths(host_ip, http_port)
 
             completed_steps.append(step)
 

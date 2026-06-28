@@ -1,0 +1,349 @@
+name: test-client
+
+topology:
+  nodes:
+    client-1:
+      kind: linux
+      image: viper/client_v1:latest
+      mgmt-ipv4: 172.20.20.7
+      env:
+        CLIENT_ID: "client-1"
+        CLIENT_LAMBDA_PER_MINUTE: "1"
+        CLIENT_MIN_ACTIONS_PER_TURN: "5"
+        CLIENT_MAX_ACTIONS_PER_TURN: "10"
+        CLIENT_CONFIG_JSON: >-
+          {
+            "components": [
+              {
+                "id": "ews-01",
+                "type": "ews",
+                "host": "172.20.20.6",
+                "ssh_port": 22,
+                "weight": 0.6,
+                "username": "engineer",
+                "password": "engineer",
+                "plc_count": 2
+              },
+              {
+                "id": "hmi-01",
+                "type": "hmi",
+                "host": "172.20.20.5",
+                "http_port": 8000,
+                "weight": 0.4,
+                "username": "admin",
+                "password": "admin",
+                "plc_count": 2
+              }
+            ],
+            "randomness": {}
+          }
+
+    water-tank-1:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.12
+
+      env:
+        PROCESS_CLASS: "basic_water_tank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 1,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "host": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+    water-tank-2:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.13
+
+      env:
+        PROCESS_CLASS: "basic_water_tank"
+        PROCESS_CONFIG_JSON: >-
+          {
+            "name": "basic_water_tank",
+            "idx": 2,
+            "time_interval": 0.2,
+            "state": {
+              "level": 2500
+            },
+            "actuators": {
+              "pump": 0,
+              "valve": 0
+            },
+            "dynamic_params": {
+              "min_level": 0,
+              "max_level": 5000,
+              "fill_rate": 10,
+              "drain_rate": 10
+            }
+          }
+
+        MODBUS_CONFIG_JSON: >-
+          {
+            "active": 1,
+            "host": "0.0.0.0",
+            "port": 5020,
+            "unit_id": 1
+          }
+
+    plc-1:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.3
+
+      env:
+        WATER_TANK_IP: "172.20.20.12"
+        WATER_TANK_PORT: "5020"
+
+      ports:
+        - 8080:8080
+        - 502:502
+
+    plc-2:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.4
+
+      env:
+        WATER_TANK_IP: "172.20.20.13"
+        WATER_TANK_PORT: "5020"
+
+      ports:
+        - 8081:8080
+        - 503:502
+
+    hmi:
+      kind: linux
+      image: viper/hmi_v1:latest
+      mgmt-ipv4: 172.20.20.5
+
+      env:
+        POLL_INTERVAL_SECONDS: "2.0"
+        LAMBDA_PER_MIN: "10"
+        PLC_CONFIG: >-
+          [
+            {
+              "id": "0",
+              "name": "Tank 1",
+              "host": "172.20.20.3",
+              "port": 502,
+              "unit_id": 1
+            },
+            {
+              "id": "1",
+              "name": "Tank 2",
+              "host": "172.20.20.4",
+              "port": 502,
+              "unit_id": 1
+            }
+          ]
+      ports:
+        - 8000:8000
+
+    ews:
+      kind: linux
+      image: viper/ews_v1:latest
+      mgmt-ipv4: 172.20.20.6
+      env:
+        LAMBDA_PER_MIN: "5"
+        PLCS_JSON: >
+          [
+            {
+              "name": "tank-1-plc",
+              "host": "172.20.20.3",
+              "web_port": 8080,
+              "modbus_port": 502,
+              "device_id": 1,
+              "username": "admin",
+              "password": "admin",
+              "tags": {
+                "level": {
+                  "kind": "input_register",
+                  "address": 100,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Raw tank level"
+                },
+                "level_pct": {
+                  "kind": "input_register",
+                  "address": 101,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Tank fill percentage"
+                },
+                "min_level": {
+                  "kind": "holding_register",
+                  "address": 1024,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Minimum tank threshold"
+                },
+                "max_level": {
+                  "kind": "holding_register",
+                  "address": 1025,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Maximum tank threshold"
+                },
+                "pump": {
+                  "kind": "coil",
+                  "address": 800,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Pump actuator"
+                },
+                "valve": {
+                  "kind": "coil",
+                  "address": 801,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Drain valve actuator"
+                }
+              }
+            },
+            {
+              "name": "tank-2-plc",
+              "host": "172.20.20.4",
+              "web_port": 8080,
+              "modbus_port": 502,
+              "device_id": 1,
+              "username": "admin",
+              "password": "admin",
+              "tags": {
+                "level": {
+                  "kind": "input_register",
+                  "address": 100,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Raw tank level"
+                },
+                "level_pct": {
+                  "kind": "input_register",
+                  "address": 101,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Tank fill percentage"
+                },
+                "min_level": {
+                  "kind": "holding_register",
+                  "address": 1024,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Minimum tank threshold"
+                },
+                "max_level": {
+                  "kind": "holding_register",
+                  "address": 1025,
+                  "count": 1,
+                  "type": "int16",
+                  "description": "Maximum tank threshold"
+                },
+                "pump": {
+                  "kind": "coil",
+                  "address": 800,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Pump actuator"
+                },
+                "valve": {
+                  "kind": "coil",
+                  "address": 801,
+                  "count": 1,
+                  "type": "bool",
+                  "description": "Drain valve actuator"
+                }
+              }
+            }
+          ]
+
+    attacker:
+      kind: linux
+      image: viper/attacker_v1:latest
+      mgmt-ipv4: 172.20.20.20
+      env:
+        ATTACKER_ID: "attacker-1"
+        # Strategy
+        ATTACKER_STRATEGY: "manual"
+        ATTACKER_STEALTH_LEVEL: ""
+        # Components in Subnet 2
+        COMPONENTS_JSON: >-
+          [
+            {
+              "id": "hmi-1",
+              "type": "hmi",
+              "host": "172.20.20.5",
+              "web_port": 8080,
+              "web_credentials": [
+                {
+                  "username": "admin",
+                  "password": "admin"
+                }
+              ],
+              "plc_ids": ["0", "1"]
+            },
+            {
+              "id": "ews-1",
+              "type": "ews",
+              "host": "172.20.20.6",
+              "ssh_port": 22,
+              "telnet_port": 23,
+              "smb_port": 445,
+              "ssh_credentials": [
+                {
+                  "username": "engineer",
+                  "password": "engineer"
+                }
+              ],
+              "telnet_credentials": [
+                {
+                  "username": "engineer",
+                  "password": "engineer"
+                }
+              ],
+              "plc_ids": ["0", "1"]
+            }
+          ]
+
+        # Network scan targets
+        TARGET_NETWORKS_JSON: >-
+          [
+            "172.20.20.0/24"
+          ]
+
+        # Runtime
+        ACTION_TIMEOUT_SECONDS: "30"
+
+        # API
+        API_HOST: "0.0.0.0"
+        API_PORT: "9000"
+
+        # Credentials directory
+        CREDS_DIR: "/app/app/data/creds"
+
+      ports:
+        - 9000:9000
+      cap-add:
+        - NET_ADMIN
+        - NET_RAW

@@ -1,6 +1,7 @@
 FROM debian:12-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
+WORKDIR /opt/ews
 
 RUN apt-get update && apt-get install -y \
     openssh-server \
@@ -24,19 +25,19 @@ RUN apt-get update && apt-get install -y \
     iproute2\
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt /tmp/requirements.txt
+COPY ews/ews_v1/requirements.txt /tmp/requirements.txt
 
 RUN pip3 install --break-system-packages -r /tmp/requirements.txt
 
-COPY config /opt/ews/config
-COPY scripts /opt/ews/scripts
-COPY apps /opt/ews/apps
-COPY apps/sambacry_emulator /opt/ews/apps/sambacry_emulator
-COPY artefacts /opt/ews/artefacts
-COPY st_files /opt/ews/st_files
+COPY common ./common
+COPY ews/ews_v1/config ./config
+COPY ews/ews_v1/scripts ./scripts
+COPY ews/ews_v1/app ./app
+COPY ews/ews_v1/artefacts ./artefacts
+COPY ews/ews_v1/st_files ./st_files
 
 RUN chmod +x /opt/ews/scripts/*.sh \
-    && chmod +x /opt/ews/apps/plcctl/plcctl.py
+    && chmod +x /opt/ews/scripts/plcctl
 
 RUN useradd -m -s /bin/bash engineer \
     && echo "engineer:engineer" | chpasswd \
@@ -45,29 +46,26 @@ RUN useradd -m -s /bin/bash engineer \
 
 RUN mkdir -p /run/sshd /var/run/sshd
 
-COPY config/sshd_config /etc/ssh/sshd_config
-COPY config/inetd.conf /etc/inetd.conf
-COPY config/motd /etc/motd
-COPY config/bashrc_engineer /home/engineer/.bashrc
-COPY config/sudoers_engineer /etc/sudoers.d/engineer
-COPY config/smb.conf /etc/samba/smb.conf
-COPY apps/benign_activity /opt/ews/apps/benign_activity
-
-RUN chmod +x /opt/ews/apps/benign_activity/benign_activity.py
+COPY ews/ews_v1/config/sshd_config /etc/ssh/sshd_config
+COPY ews/ews_v1/config/inetd.conf /etc/inetd.conf
+COPY ews/ews_v1/config/motd /etc/motd
+COPY ews/ews_v1/config/bashrc_engineer /home/engineer/.bashrc
+COPY ews/ews_v1/config/sudoers_engineer /etc/sudoers.d/engineer
+COPY ews/ews_v1/config/smb.conf /etc/samba/smb.conf
 
 RUN chmod 440 /etc/sudoers.d/engineer \
     && chown engineer:engineer /home/engineer/.bashrc
 
-RUN ln -sf /opt/ews/apps/plcctl/plcctl.py /usr/local/bin/plcctl
+RUN ln -sf /opt/ews/scripts/plcctl /usr/local/bin/plcctl
 
 RUN mkdir -p /srv/ews/projects /srv/ews/backups \
     && chown -R engineer:engineer /srv/ews \
-    && chmod -R 777 /srv/ews \
-    && chmod +x /opt/ews/apps/sambacry_emulator/sambacry_watch.py
+    && chmod -R 777 /srv/ews
 
 EXPOSE 22
 EXPOSE 23
 EXPOSE 139
 EXPOSE 445
+EXPOSE 9999
 
-ENTRYPOINT ["/opt/ews/scripts/entrypoint.sh"]
+CMD ["python3", "-m", "app.main"]

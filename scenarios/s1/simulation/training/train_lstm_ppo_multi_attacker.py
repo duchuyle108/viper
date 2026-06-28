@@ -2,6 +2,7 @@ from scenarios.s1.simulation.config.factored_ot_pomdp_config import (
     make_factored_ot_pomdp_config,
 )
 from scenarios.s1.simulation.config.observation_model_loader import (
+    load_factored_joint_observation_model,
     load_factored_independent_observation_model,
 )
 from scenarios.s1.simulation.config.training_config import (
@@ -11,6 +12,7 @@ from scenarios.s1.simulation.config.training_config import (
     LOG_DIR,
     METRICS_JSONL_NAME,
     MODEL_DIR,
+    JOINT_OBSERVATION_JSON,
     OBSERVATION_JSON,
     PPO_BATCH_SIZE,
     PPO_CLIP_RANGE,
@@ -52,6 +54,7 @@ from viper_core.simulation.factored_ot_intrusion_response.pomdp.gym_mappers impo
 
 MAX_TRAFFIC_VALUE = 10_000.0
 METRICS_CSV_NAME = f"lstm_ppo_training_log_seed{TRAINING_RANDOM_SEED}.csv"
+USE_JOINT_OBSERVATION_MODEL = False
 
 
 def make_env_with_attacker(attacker_name: str):
@@ -59,11 +62,18 @@ def make_env_with_attacker(attacker_name: str):
     if attacker_name not in {"opportunistic", "explorative", "stealthy_adaptive"}:
         raise ValueError(f"Unknown attacker_name: {attacker_name}")
 
-    observation_model = load_factored_independent_observation_model(
-        path=OBSERVATION_JSON,
-        hosts=config.hosts,
-        processes=config.processes,
-    )
+    if USE_JOINT_OBSERVATION_MODEL:
+        observation_model = load_factored_joint_observation_model(
+            path=JOINT_OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    else:
+        observation_model = load_factored_independent_observation_model(
+            path=OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
 
     base_env = FactoredOTPOMDPEnv(
         config=config,
@@ -101,6 +111,7 @@ def main() -> None:
         if METRICS_JSONL_NAME.strip()
         else None
     )
+    model_name = f"lstm_ppo_multi_attacker_seed_{TRAINING_RANDOM_SEED}"
 
     config = RecurrentPPOConfig(
         total_timesteps=TOTAL_TIMESTEPS,
@@ -124,6 +135,7 @@ def main() -> None:
         shared_lstm=LSTM_SHARED,
         enable_critic_lstm=LSTM_ENABLE_CRITIC_LSTM,
         model_checkpoint_dir=MODEL_DIR,
+        checkpoint_prefix=model_name,
         save_periodic_every_rollouts=SAVE_PERIODIC_EVERY_ROLLOUTS,
         save_best_update=SAVE_BEST_UPDATE,
         metrics_csv_path=metrics_csv_path,
@@ -139,7 +151,7 @@ def main() -> None:
     agent = RecurrentPPOAgent(config=config)
     policy = agent.train(train_envs=train_envs)
 
-    final_model_path = MODEL_DIR / f"lstm_ppo_multi_attacker_seed{TRAINING_RANDOM_SEED}.zip"
+    final_model_path = MODEL_DIR / f"{model_name}.zip"
     policy.save(final_model_path)
     print(f"Saved model: {final_model_path}")
 

@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -eu
+
+cd /opt/ews
+exec python3 -m app.plcctl.plcctl "$@"

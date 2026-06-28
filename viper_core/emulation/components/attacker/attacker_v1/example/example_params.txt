@@ -1,24 +1,52 @@
-HOSTS_JSON='[
-  {
-    "id": "hmi-1",
-    "type": "hmi",
-    "ip": "172.20.20.10"
-  },
-  {
-    "id": "ews-1",
-    "type": "ews",
-    "ip": "172.20.20.20",
-    "ssh_port": 22,
-    "telnet_port": 23,
-    "smb_port": 445,
-    "credentials": [
-      {
-        "username": "admin",
-        "password": "admin"
-      }
-    ]
-  }
-]'
+MGMT_API_HOST="172.20.1.34"
+MGMT_API_PORT="9999"
+RUNTIME_CONFIG_FILE_PATH="/viper_tmp/runtime_config.json"
 
-TARGET_SUBNET=172.20.20.0/24
-DEFAULT_STEALTH_LEVEL=2
+IMMUTABLE_CONFIG_JSON='{
+  "component_type": "attacker_v1",
+  "component_name": "attacker",
+  "target_scan_network": [
+    "10.1.20.0/24"
+  ]
+}'
+
+RUNTIME_CONFIG_JSON='{
+  "common": {
+    "log_level": "INFO"
+  },
+  "agent": {
+    "attacker_strategy": "random",
+    "stealth_level": null,
+    "action_timeout_seconds": 30
+  },
+  "supervisory_hosts": {
+    "hmi-0": {
+      "type": "hmi",
+      "ip": "10.1.20.22",
+      "http_port": 8000,
+      "http_username": "admin",
+      "http_password": "admin",
+      "plc_ids": ["0", "1"]
+    },
+    "hmi-1": {
+      "type": "hmi",
+      "ip": "10.1.20.23",
+      "http_port": 8000,
+      "http_username": "admin",
+      "http_password": "admin",
+      "plc_ids": ["0", "1"]
+    },
+    "ews-0": {
+      "type": "ews",
+      "ip": "10.1.20.24",
+      "ssh_port": 22,
+      "ssh_username": "engineer",
+      "ssh_password": "engineer",
+      "telnet_port": 23,
+      "telnet_username": "engineer",
+      "telnet_password": "engineer",
+      "smb_port": 445,
+      "plc_ids": ["0", "1"]
+    }
+  }
+}'

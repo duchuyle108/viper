@@ -39,7 +39,7 @@ def execute(
 
     host_ip = host["ip"]
     host_type = host["type"]
-    web_port = host.get("web_port", 80)
+    http_port = host.get("http_port", 80)
 
     plan = build_plan(stealth_level)
 
@@ -64,19 +64,19 @@ def execute(
 
         elif step == "http_probe":
             if host_type == "hmi":
-                scanners.http_probe(host_ip, web_port)
+                scanners.http_probe(host_ip, http_port)
 
         elif step == "http_login_probe":
             if host_type == "hmi":
-                scanners.http_login_probe(host_ip, web_port)
+                scanners.http_login_probe(host_ip, http_port)
 
         elif step == "http_api_probe":
             if host_type == "hmi":
-                scanners.http_api_probe(host_ip, web_port)
+                scanners.http_api_probe(host_ip, http_port)
 
         elif step == "http_invalid_probe":
             if host_type == "hmi":
-                scanners.http_invalid_probe(host_ip, web_port)
+                scanners.http_invalid_probe(host_ip, http_port)
 
         elif step == "banner_grab":
             for port in random.sample(

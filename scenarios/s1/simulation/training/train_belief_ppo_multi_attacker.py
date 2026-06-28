@@ -4,6 +4,7 @@ from scenarios.s1.simulation.config.factored_ot_pomdp_config import (
     make_factored_ot_pomdp_config,
 )
 from scenarios.s1.simulation.config.observation_model_loader import (
+    load_factored_joint_observation_model,
     load_factored_independent_kde_observation_model,
     load_factored_independent_observation_model,
 )
@@ -14,6 +15,7 @@ from scenarios.s1.simulation.config.training_config import (
     LOG_DIR,
     METRICS_JSONL_NAME,
     MODEL_DIR,
+    JOINT_OBSERVATION_JSON,
     OBSERVATION_JSON,
     PPO_BATCH_SIZE,
     PPO_CLIP_RANGE,
@@ -50,7 +52,9 @@ from viper_core.simulation.factored_ot_intrusion_response.pomdp.particle_filter_
 PF_NUM_PARTICLES = 300
 PF_RESAMPLE_THRESHOLD_RATIO = 0.5
 PF_RANDOM_SEED = TRAINING_RANDOM_SEED
-KDE_BANDWIDTH = 1
+KDE_BANDWIDTH = 3
+ENV_OBSERVATION_MODEL_KIND = "joint_empirical"
+FILTER_OBSERVATION_MODEL_KIND = "factored_kde"
 
 # Metrics / monitor / checkpoint
 METRICS_CSV_NAME = f"bf_ppo_training_log_seed{TRAINING_RANDOM_SEED}.csv"
@@ -61,17 +65,48 @@ def make_env_with_attacker(attacker_name: str):
     if attacker_name not in {"opportunistic", "explorative", "stealthy_adaptive"}:
         raise ValueError(f"Unknown attacker_name: {attacker_name}")
 
-    env_observation_model = load_factored_independent_observation_model(
-        path=OBSERVATION_JSON,
-        hosts=config.hosts,
-        processes=config.processes,
-    )
-    filter_observation_model = load_factored_independent_kde_observation_model(
-        path=OBSERVATION_JSON,
-        hosts=config.hosts,
-        processes=config.processes,
-        bandwidth=KDE_BANDWIDTH,
-    )
+    if ENV_OBSERVATION_MODEL_KIND == "joint_empirical":
+        env_observation_model = load_factored_joint_observation_model(
+            path=JOINT_OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    elif ENV_OBSERVATION_MODEL_KIND == "factored_empirical":
+        env_observation_model = load_factored_independent_observation_model(
+            path=OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    else:
+        raise ValueError(
+            "ENV_OBSERVATION_MODEL_KIND must be one of: "
+            "'joint_empirical', 'factored_empirical'."
+        )
+
+    if FILTER_OBSERVATION_MODEL_KIND == "joint_empirical":
+        filter_observation_model = load_factored_joint_observation_model(
+            path=JOINT_OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    elif FILTER_OBSERVATION_MODEL_KIND == "factored_empirical":
+        filter_observation_model = load_factored_independent_observation_model(
+            path=OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+        )
+    elif FILTER_OBSERVATION_MODEL_KIND == "factored_kde":
+        filter_observation_model = load_factored_independent_kde_observation_model(
+            path=OBSERVATION_JSON,
+            hosts=config.hosts,
+            processes=config.processes,
+            bandwidth=KDE_BANDWIDTH,
+        )
+    else:
+        raise ValueError(
+            "FILTER_OBSERVATION_MODEL_KIND must be one of: "
+            "'joint_empirical', 'factored_empirical', 'factored_kde'."
+        )
 
     base_env = FactoredOTPOMDPEnv(
         config=config,
@@ -108,6 +143,7 @@ def main() -> None:
         if METRICS_JSONL_NAME.strip()
         else None
     )
+    model_name = f"belief_ppo_multi_attacker_seed_{TRAINING_RANDOM_SEED}"
 
     ppo_config = PPOConfig(
         total_timesteps=TOTAL_TIMESTEPS,
@@ -127,6 +163,7 @@ def main() -> None:
         mlp_hidden_layers=[PPO_POLICY_HIDDEN_SIZE, PPO_POLICY_HIDDEN_SIZE],
         confidence_interval_percentage=CONFIDENCE_INTERVAL_PERCENTAGE,
         model_checkpoint_dir=MODEL_DIR,
+        checkpoint_prefix=model_name,
         save_periodic_every_rollouts=SAVE_PERIODIC_EVERY_ROLLOUTS,
         save_best_update=SAVE_BEST_UPDATE,
         metrics_csv_path=metrics_csv_path,
@@ -138,11 +175,14 @@ def main() -> None:
     print("PPOConfig:")
     for key, value in ppo_config.__dict__.items():
         print(f"  {key}: {value}")
+    print(f"  env_observation_model_kind: {ENV_OBSERVATION_MODEL_KIND}")
+    print(f"  filter_observation_model_kind: {FILTER_OBSERVATION_MODEL_KIND}")
+    print(f"  kde_bandwidth: {KDE_BANDWIDTH}")
 
     agent = PPOAgent(config=ppo_config)
     policy = agent.train(train_envs=train_envs)
 
-    final_model_path = MODEL_DIR / f"belief_ppo_multi_attacker_seed{TRAINING_RANDOM_SEED}.zip"
+    final_model_path = MODEL_DIR / f"{model_name}.zip"
     policy.save(final_model_path)
     print(f"Saved model: {final_model_path}")
 

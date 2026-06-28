@@ -31,6 +31,13 @@ EWS_INSPECT_ACTIONS = [
 ]
 
 
+def _require_processes(host: dict) -> list[str]:
+    processes = [str(item) for item in host.get("processes", []) if str(item)]
+    if not processes:
+        raise ValueError("host does not define processes")
+    return processes
+
+
 def build_hmi_plan(stealth_level: int) -> list[str]:
     profile = get_stealth_profile(stealth_level)
 
@@ -56,8 +63,8 @@ def execute(host_id: str, stealth_level: int) -> dict:
 
     host_ip = host["ip"]
     host_type = host["type"]
-    web_port = host.get("web_port", 80)
-    web_credentials = host.get("web_credentials", [])
+    http_port = host.get("http_port", 80)
+    http_credentials = host.get("http_credentials", [])
 
 
     completed_steps = []
@@ -67,34 +74,34 @@ def execute(host_id: str, stealth_level: int) -> dict:
 
         for step in plan:
             if step == "visit_login_page":
-                hmi.visit_login_page(host_ip, web_port)
+                hmi.visit_login_page(host_ip, http_port)
 
             elif step == "visit_dashboard":
-                hmi.visit_dashboard(host_ip, web_port, web_credentials)
+                hmi.visit_dashboard(host_ip, http_port, http_credentials)
 
             elif step == "visit_tank_api":
-                hmi.visit_tank_api(host_ip, web_port, web_credentials)
+                hmi.visit_tank_api(host_ip, http_port, http_credentials)
 
             elif step == "probe_invalid_page":
-                hmi.probe_invalid_page(host_ip, web_port)
+                hmi.probe_invalid_page(host_ip, http_port)
 
             elif step == "probe_sql_login":
-                hmi.probe_sql_login(host_ip, web_port)
+                hmi.probe_sql_login(host_ip, http_port)
 
             elif step == "probe_sql_parameters":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 hmi.probe_sql_parameters(
                     host_ip,
-                    web_port,
-                    plc_id,
-                    web_credentials,
+                    http_port,
+                    process_name,
+                    http_credentials,
                 )
 
             elif step == "probe_path_traversal":
-                hmi.probe_path_traversal(host_ip, web_port)
+                hmi.probe_path_traversal(host_ip, http_port)
 
             elif step == "probe_debug_paths":
-                hmi.probe_debug_paths(host_ip, web_port)
+                hmi.probe_debug_paths(host_ip, http_port)
 
             completed_steps.append(step)
 
@@ -130,52 +137,52 @@ def execute(host_id: str, stealth_level: int) -> dict:
                 )
 
             elif step == "plcctl_web_dashboard":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 ews.run_remote_plcctl(
                     host_ip,
                     credential["username"],
                     credential["password"],
-                    ["web", plc_id, "dashboard"],
+                    ["web", process_name, "dashboard"],
                     ssh_port,
                 )
 
             elif step == "plcctl_web_programs":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 ews.run_remote_plcctl(
                     host_ip,
                     credential["username"],
                     credential["password"],
-                    ["web", plc_id, "programs"],
+                    ["web", process_name, "programs"],
                     ssh_port,
                 )
 
             elif step == "plcctl_web_monitoring":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 ews.run_remote_plcctl(
                     host_ip,
                     credential["username"],
                     credential["password"],
-                    ["web", plc_id, "monitoring"],
+                    ["web", process_name, "monitoring"],
                     ssh_port,
                 )
 
             elif step == "plcctl_web_hardware":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 ews.run_remote_plcctl(
                     host_ip,
                     credential["username"],
                     credential["password"],
-                    ["web", plc_id, "hardware"],
+                    ["web", process_name, "hardware"],
                     ssh_port,
                 )
 
             elif step == "plcctl_web_settings":
-                plc_id = random.choice(host.get("plc_ids", ["0", "1"]))
+                process_name = random.choice(_require_processes(host))
                 ews.run_remote_plcctl(
                     host_ip,
                     credential["username"],
                     credential["password"],
-                    ["web", plc_id, "settings"],
+                    ["web", process_name, "settings"],
                     ssh_port,
                 )
 

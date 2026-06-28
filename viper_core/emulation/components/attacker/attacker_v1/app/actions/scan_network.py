@@ -2,14 +2,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from app.core.config import TARGET_NETWORKS
+from app.core.config import TARGET_SCAN_NETWORKS
 from app.core.stealth import get_stealth_profile
 
 
 def execute(host_id: str, stealth_level: int) -> dict:
     profile = get_stealth_profile(stealth_level)
 
-    if not TARGET_NETWORKS:
+    if not TARGET_SCAN_NETWORKS:
         return {
             "status": "completed",
             "detail": "No target networks configured",
@@ -20,7 +20,7 @@ def execute(host_id: str, stealth_level: int) -> dict:
     total_hosts_reported = 0
     total_open_services = 0
 
-    for network in TARGET_NETWORKS:
+    for network in TARGET_SCAN_NETWORKS:
         result = scan_network(
             network=network,
             profile=profile,
@@ -36,7 +36,7 @@ def execute(host_id: str, stealth_level: int) -> dict:
     return {
         "status": "completed",
         "detail": (
-            f"Scanned {len(TARGET_NETWORKS)} network(s); "
+            f"Scanned {len(TARGET_SCAN_NETWORKS)} network(s); "
             f"hosts_reported={total_hosts_reported}; "
             f"open_services={total_open_services}"
         ),

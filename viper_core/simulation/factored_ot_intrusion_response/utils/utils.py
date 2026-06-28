@@ -1,13 +1,16 @@
 from tabulate import tabulate
+from typing import TYPE_CHECKING, Any
 
 from viper_core.simulation.factored_ot_intrusion_response.mdp.actions import DefenderAction
 from viper_core.simulation.factored_ot_intrusion_response.mdp.states import (
     AttackerActionState,
     FactoredOTState,
 )
-from viper_core.simulation.factored_ot_intrusion_response.pomdp.observation_model import (
-    FactoredOTObservation,
-)
+
+if TYPE_CHECKING:
+    from viper_core.simulation.factored_ot_intrusion_response.pomdp.observation_model import (
+        FactoredOTObservation,
+    )
 
 
 def state_to_table(state: FactoredOTState) -> str:
@@ -38,7 +41,7 @@ def state_to_table(state: FactoredOTState) -> str:
     )
 
 
-def observation_to_table(observation: FactoredOTObservation) -> str:
+def observation_to_table(observation: "FactoredOTObservation" | Any) -> str:
     rows = [["global", "global_traffic", observation.global_traffic]]
 
     for host, traffic in observation.host_traffic.items():

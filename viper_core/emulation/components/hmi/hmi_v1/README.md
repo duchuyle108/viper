@@ -1,18 +1,14 @@
 # ViPER HMI
 
-Simple FastAPI-based HMI for OpenPLC water tank systems using ModbusTCP.
+FastAPI-based HMI for process/PLC supervision with shared management API support.
 
 ## Features
 
 - Login page
-- Multi-PLC support
-- Polling of:
-  - level
-  - level_pct
-  - min_level
-  - max_level
-- Runtime PLC configuration
-- Update min/max levels
+- Multi-process support driven by runtime config
+- Process-type dispatch, currently `basic_water_tank`
+- Shared management API endpoints under `/info`, `/config`, `/debug`, and `/network`
+- Runtime parameter updates for supported process types
 - Docker-ready
 
 ---
@@ -20,7 +16,7 @@ Simple FastAPI-based HMI for OpenPLC water tank systems using ModbusTCP.
 # Build
 
 ```bash
-docker build -t viper-hmi .
+docker build -f hmi/hmi_v1/Dockerfile -t viper/hmi_v1:latest ../..
 ```
 
 ---
@@ -30,16 +26,20 @@ docker build -t viper-hmi .
 ```bash
 docker run \
   -p 8000:8000 \
-  -e PLC_CONFIG='[
-    {
-      "id":"tank-1",
-      "name":"Tank 1",
-      "ip":"10.0.0.11",
-      "port":502,
-      "unit_id":1
-    }
-  ]' \
-  viper-hmi
+  -e IMMUTABLE_CONFIG_JSON='{"component_type":"hmi","component_name":"hmi-0"}' \
+  -e RUNTIME_CONFIG_JSON='{
+    "common":{"log_level":"INFO"},
+    "dynamic":{"poll_interval_seconds":2.0,"lambda_per_min":0.0},
+    "processes":[
+      {
+        "name":"water-tank-0",
+        "type":"basic_water_tank",
+        "plc_ip":"10.0.0.11",
+        "plc_modbus_port":502
+      }
+    ]
+  }' \
+  viper/hmi_v1:latest
 ```
 
 ---
@@ -59,7 +59,7 @@ admin123
 
 ---
 
-# OpenPLC Mapping
+# Basic Water Tank Mapping
 
 | Variable     | Address |
 |---------------|----------|
@@ -73,6 +73,6 @@ admin123
 # Notes
 
 - Uses ModbusTCP
-- Assumes OpenPLC register mapping
-- Poll interval currently browser refresh based
+- `basic_water_tank` register mapping is hardcoded in the handler
+- Browser refresh interval follows `dynamic.poll_interval_seconds`
 - Intended for lab/simulation usage

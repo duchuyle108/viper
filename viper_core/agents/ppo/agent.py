@@ -105,6 +105,7 @@ class PPOAgent(Agent):
                 monitor=self.monitor,
                 env_names=env_names,
                 checkpoint_dir=self.config.model_checkpoint_dir,
+                checkpoint_prefix=self.config.checkpoint_prefix,
                 save_periodic_every_rollouts=self.config.save_periodic_every_rollouts,
                 save_best_update=self.config.save_best_update,
             )
@@ -189,6 +190,7 @@ class _TrainingMonitorCallback(BaseCallback):
         monitor: TrainingMonitor | None,
         env_names: list[str],
         checkpoint_dir: Path | None = None,
+        checkpoint_prefix: str = "ppo",
         save_periodic_every_rollouts: int | None = None,
         save_best_update: bool = False,
     ):
@@ -197,6 +199,7 @@ class _TrainingMonitorCallback(BaseCallback):
         self.monitor = monitor
         self.env_names = env_names
         self.checkpoint_dir = checkpoint_dir
+        self.checkpoint_prefix = checkpoint_prefix
         self.save_periodic_every_rollouts = save_periodic_every_rollouts
         self.save_best_update = save_best_update
         self.update_index = 0
@@ -222,6 +225,9 @@ class _TrainingMonitorCallback(BaseCallback):
 
         if self.checkpoint_dir is not None:
             self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
+        if not self.checkpoint_prefix.strip():
+            raise ValueError("checkpoint_prefix must be a non-empty string.")
 
         self.start_time = time.perf_counter()
 
@@ -283,7 +289,10 @@ class _TrainingMonitorCallback(BaseCallback):
         if self.checkpoint_dir is None:
             return
 
-        path = self.checkpoint_dir / f"ppo_update_{self.update_index:06d}.zip"
+        path = (
+            self.checkpoint_dir
+            / f"{self.checkpoint_prefix}_update_{self.update_index:06d}.zip"
+        )
         self.model.save(path)
 
     def _maybe_save_best_checkpoint(self, records: list[Any]) -> None:
@@ -309,5 +318,5 @@ class _TrainingMonitorCallback(BaseCallback):
 
         self.best_mean_reward = average_training_mean_reward
 
-        best_path = self.checkpoint_dir / "ppo_best.zip"
+        best_path = self.checkpoint_dir / f"{self.checkpoint_prefix}_best.zip"
         self.model.save(best_path)

@@ -2,56 +2,30 @@ import json
 import sys
 from pathlib import Path
 
-from app.actions import (
-    exploit_host,
-    idle,
-    inspect_host,
-    tamper_process,
-    scan_host,
-    scan_network,
-)
 from app.action_implementation.cleanup import cleanup_cookies
-
-
-ACTION_MAP = {
-    "idle": idle.execute,
-    "scan_network": scan_network.execute,
-    "scan_host": scan_host.execute,
-    "exploit_host": exploit_host.execute,
-    "inspect_host": inspect_host.execute,
-    "tamper_process": tamper_process.execute,
-}
+from app.agent import AttackerAction, get_attacker_agent
 
 
 def main() -> None:
     if len(sys.argv) != 4:
         raise SystemExit(
-            "Usage: worker <action> <payload_json> <result_path>"
+            "Usage: worker <action_json> <stealth_level> <result_path>"
         )
 
-    action_name = sys.argv[1]
-    payload = json.loads(sys.argv[2])
+    action = AttackerAction.from_dict(json.loads(sys.argv[1]))
+    stealth_level = int(sys.argv[2])
     result_path = Path(sys.argv[3])
 
     cleanup_error: str | None = None
 
     try:
-        if action_name not in ACTION_MAP:
-            result = {
-                "status": "failed",
-                "detail": f"Unknown action: {action_name}",
-                "steps": [],
-            }
-        else:
-            result = ACTION_MAP[action_name](**payload)
-
+        result = get_attacker_agent().run_action(action=action, stealth_level=stealth_level)
     except Exception as exc:
         result = {
             "status": "failed",
             "detail": str(exc),
             "steps": [],
         }
-
     finally:
         try:
             cleanup_cookies()

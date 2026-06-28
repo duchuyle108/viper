@@ -1,0 +1,269 @@
+name: example-0
+mgmt:
+  network: clab-example-0
+  ipv4-subnet: 172.20.20.0/24
+
+topology:
+  nodes:
+    example-0-sw1:
+      kind: ovs-bridge
+    example-0-sw2:
+      kind: ovs-bridge
+
+    water-tank-0:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.2
+      env:
+        MGMT_API_HOST: "172.20.20.2"
+        MGMT_API_PORT: "9999"
+        IMMUTABLE_CONFIG_JSON: >-
+          {
+            "component_type": "physical_process",
+            "component_name": "water-tank-0",
+            "process_class": "basic_water_tank"
+          }
+        RUNTIME_CONFIG_JSON: >-
+          {
+            "common": {
+              "log_level": "INFO"
+            },
+            "process": {
+              "name": "basic_water_tank",
+              "idx": 0,
+              "time_interval": 0.2,
+              "state": {
+                "level": 2500
+              },
+              "actuators": {
+                "pump": 0,
+                "valve": 0
+              },
+              "dynamic_params": {
+                "min_level": 0,
+                "max_level": 5000,
+                "fill_rate": 10,
+                "drain_rate": 10
+              }
+            },
+            "modbus": {
+              "active": 1,
+              "host": "0.0.0.0",
+              "port": 5020,
+              "unit_id": 1
+            }
+          }
+      exec:
+        - ip addr add 10.20.11.2/24 dev eth1
+        - ip link set eth1 up
+
+    water-tank-1:
+      kind: linux
+      image: viper/physical_process_v1:latest
+      mgmt-ipv4: 172.20.20.3
+      env:
+        MGMT_API_HOST: "172.20.20.3"
+        MGMT_API_PORT: "9999"
+        IMMUTABLE_CONFIG_JSON: >-
+          {
+            "component_type": "physical_process",
+            "component_name": "water-tank-1",
+            "process_class": "basic_water_tank"
+          }
+        RUNTIME_CONFIG_JSON: >-
+          {
+            "common": {
+              "log_level": "INFO"
+            },
+            "process": {
+              "name": "basic_water_tank",
+              "idx": 1,
+              "time_interval": 0.2,
+              "state": {
+                "level": 3000
+              },
+              "actuators": {
+                "pump": 0,
+                "valve": 0
+              },
+              "dynamic_params": {
+                "min_level": 0,
+                "max_level": 5000,
+                "fill_rate": 10,
+                "drain_rate": 10
+              }
+            },
+            "modbus": {
+              "active": 1,
+              "host": "0.0.0.0",
+              "port": 5020,
+              "unit_id": 1
+            }
+          }
+      exec:
+        - ip addr add 10.20.11.3/24 dev eth1
+        - ip link set eth1 up
+
+    plc-0:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.12
+      env:
+        MGMT_API_HOST: "172.20.20.12"
+        MGMT_API_PORT: "9999"
+        WATER_TANK_IP: "10.20.11.2"
+        WATER_TANK_PORT: "5020"
+      exec:
+        - ip addr add 10.20.10.12/24 dev eth1
+        - ip addr add 10.20.11.12/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip route replace 10.20.20.0/24 via 10.20.10.1 dev eth1
+
+    plc-1:
+      kind: linux
+      image: viper/openplc-basic-water-tank:latest
+      mgmt-ipv4: 172.20.20.13
+      env:
+        MGMT_API_HOST: "172.20.20.13"
+        MGMT_API_PORT: "9999"
+        WATER_TANK_IP: "10.20.11.3"
+        WATER_TANK_PORT: "5020"
+      exec:
+        - ip addr add 10.20.10.13/24 dev eth1
+        - ip addr add 10.20.11.13/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip route replace 10.20.20.0/24 via 10.20.10.1 dev eth1
+
+    hmi-0:
+      kind: linux
+      image: viper/hmi_v1:latest
+      mgmt-ipv4: 172.20.20.22
+      env:
+        MGMT_API_HOST: "172.20.20.22"
+        MGMT_API_PORT: "9999"
+        HMI_WEB_HOST: "0.0.0.0"
+        HMI_WEB_PORT: "80"
+        IMMUTABLE_CONFIG_JSON: >-
+          {
+            "component_type": "hmi",
+            "component_name": "hmi-0"
+          }
+        RUNTIME_CONFIG_JSON: >-
+          {
+            "common": {
+              "log_level": "INFO"
+            },
+            "dynamic": {
+              "poll_interval_seconds": 2.0,
+              "lambda_per_min": 0.2
+            },
+            "processes": [
+              {
+                "name": "water-tank-0",
+                "type": "basic_water_tank",
+                "plc_ip": "10.20.10.12",
+                "plc_modbus_port": 502
+              },
+              {
+                "name": "water-tank-1",
+                "type": "basic_water_tank",
+                "plc_ip": "10.20.10.13",
+                "plc_modbus_port": 502
+              }
+            ]
+          }
+      exec:
+        - ip addr add 10.20.20.22/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.20.10.0/24 via 10.20.20.1 dev eth1
+        - ip route replace 10.20.11.0/24 via 10.20.20.1 dev eth1
+
+    ews-0:
+      kind: linux
+      image: viper/ews_v1:latest
+      mgmt-ipv4: 172.20.20.24
+      env:
+        MGMT_API_HOST: "172.20.20.24"
+        MGMT_API_PORT: "9999"
+        IMMUTABLE_CONFIG_JSON: >-
+          {
+            "component_type": "ews",
+            "component_name": "ews-0"
+          }
+        RUNTIME_CONFIG_JSON: >-
+          {
+            "common": {
+              "log_level": "INFO"
+            },
+            "dynamic": {
+              "lambda_per_min": 0.0
+            },
+            "processes": [
+              {
+                "name": "water-tank-0",
+                "type": "basic_water_tank",
+                "plc_ip": "10.20.10.12",
+                "plc_web_port": 8080,
+                "plc_modbus_port": 502,
+                "plc_device_id": 1,
+                "plc_username": "admin",
+                "plc_password": "admin"
+              },
+              {
+                "name": "water-tank-1",
+                "type": "basic_water_tank",
+                "plc_ip": "10.20.10.13",
+                "plc_web_port": 8080,
+                "plc_modbus_port": 502,
+                "plc_device_id": 1,
+                "plc_username": "admin",
+                "plc_password": "admin"
+              }
+            ]
+          }
+      exec:
+        - ip addr add 10.20.20.24/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.20.10.0/24 via 10.20.20.1 dev eth1
+        - ip route replace 10.20.11.0/24 via 10.20.20.1 dev eth1
+
+    kali-0:
+      kind: linux
+      image: kalilinux/kali-rolling
+      mgmt-ipv4: 172.20.20.42
+      cmd: "sh -lc 'sleep infinity'"
+      exec:
+        - ip addr add 10.20.20.42/24 dev eth1
+        - ip link set eth1 up
+        - ip route replace 10.20.10.0/24 via 10.20.20.1 dev eth1
+        - ip route replace 10.20.11.0/24 via 10.20.20.1 dev eth1
+
+    router:
+      kind: linux
+      image: alpine:3.19
+      mgmt-ipv4: 172.20.20.254
+      cmd: "sh -lc 'sleep infinity'"
+      exec:
+        - apk add --no-cache iproute2 iptables
+        - ip link set eth1 up
+        - ip addr add 10.20.20.1/24 dev eth1
+        - ip link add link eth1 name eth1.10 type vlan id 10
+        - ip link set eth1.10 up
+        - ip addr add 10.20.10.1/24 dev eth1.10
+        - sysctl -w net.ipv4.ip_forward=1
+        - iptables -P FORWARD ACCEPT
+        - iptables -F FORWARD
+
+  links:
+    - endpoints: [ "example-0-sw1:sw1-router", "router:eth1" ]
+    - endpoints: [ "example-0-sw1:sw1-plc-0", "plc-0:eth1" ]
+    - endpoints: [ "example-0-sw1:sw1-plc-1", "plc-1:eth1" ]
+    - endpoints: [ "example-0-sw1:sw1-hmi-0", "hmi-0:eth1" ]
+    - endpoints: [ "example-0-sw1:sw1-ews-0", "ews-0:eth1" ]
+    - endpoints: [ "example-0-sw1:sw1-kali-0", "kali-0:eth1" ]
+    - endpoints: [ "example-0-sw2:sw2-plc-0", "plc-0:eth2" ]
+    - endpoints: [ "example-0-sw2:sw2-plc-1", "plc-1:eth2" ]
+    - endpoints: [ "example-0-sw2:sw2-tank-0", "water-tank-0:eth1" ]
+    - endpoints: [ "example-0-sw2:sw2-tank-1", "water-tank-1:eth1" ]
